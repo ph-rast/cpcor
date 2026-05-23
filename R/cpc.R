@@ -1,0 +1,169 @@
+#' Complex partial-correlation embedding of a single matrix
+#'
+#' @description
+#' Maps a correlation matrix to its complex partial-correlation (CPC)
+#' embedding. Each sequential partial correlation \eqn{\rho_{jk}} is
+#' represented as the point on the unit semicircle
+#' \deqn{z_{jk} = \rho_{jk|1:(j-1)} + i\sqrt{1 - \rho_{jk|1:(j-1)}^2}.}
+#' The real part carries the signed association; the imaginary part
+#' \eqn{\sqrt{1-\rho^2}} is the local determinant contribution for that
+#' coordinate (see [seq_pcor] for the factorisation).
+#'
+#' @param R A symmetric positive-definite correlation matrix.
+#' @param order Integer vector. Variable ordering (see [seq_pcor]).
+#'
+#' @return A complex matrix of the same dimension as `R`. Upper triangle
+#'   contains the embeddings; lower triangle mirrors it; diagonal is `0 + 1i`.
+#'
+#' @examples
+#' R <- matrix(c(1, .5, .5, 1), 2, 2)
+#' cpc_embed(R)   # real = 0.5, imaginary = sqrt(1 - 0.5^2) = 0.866
+#'
+#' @export
+cpc_embed <- function(R, order = seq_len(nrow(R))) {
+  pc <- seq_pcor(R, order)
+  im <- sqrt(pmax(1 - pc^2, 0))
+  z  <- matrix(complex(real = as.vector(pc), imaginary = as.vector(im)),
+               nrow = nrow(pc), dimnames = dimnames(pc))
+  z
+}
+
+
+#' Complex partial-correlation diagnostic for determinant swelling
+#'
+#' @description
+#' Computes the CPC diagnostic for a collection of correlation matrices.
+#' For each sequential partial-correlation coordinate the diagnostic records:
+#'
+#' * **Real component** \eqn{\bar{\rho}_{jk}}: mean signed partial correlation
+#'   across all \eqn{N} matrices.
+#' * **Imaginary component** \eqn{\bar{s}_{jk}}: mean local-volume quantity
+#'   \eqn{N^{-1}\sum_n \sqrt{1 - \rho_{n,jk}^2}}.
+#'
+#' When the real component of an averaged edge is near zero, the imaginary
+#' component distinguishes two cases:
+#' * \eqn{\bar{s}_{jk} \approx 1}: the partial correlation was genuinely
+#'   small in all source matrices (true near-independence).
+#' * \eqn{\bar{s}_{jk} \ll 1}: the partial correlation had nontrivial
+#'   magnitude in each source matrix but varied in sign — the zero average
+#'   reflects cancellation, not absence of dependence.
+#'
+#' The companion scalar \eqn{D_\mathrm{CPC}} summarises this across all
+#' coordinates:
+#' \deqn{D_\mathrm{CPC} = \prod_{k=2}^p \prod_{j=1}^{k-1} \bar{s}_{jk}^2.}
+#' Comparing \eqn{D_\mathrm{CPC}} with \eqn{\det(\bar{R}_E)} (the
+#' determinant of the Euclidean average) quantifies how much of the
+#' swelling is attributable to sign-heterogeneous averaging.
+#'
+#' @param matrices A list of symmetric positive-definite correlation matrices
+#'   (all \eqn{p \times p}, same variable order). A single matrix or a
+#'   \eqn{p \times p \times N} array are also accepted.
+#' @param order Integer vector. Variable ordering for sequential conditioning.
+#'   Defaults to `seq_len(p)`.
+#' @param var_names Character vector of variable labels. Inferred from matrix
+#'   dimnames when available.
+#'
+#' @return An object of class `"cpc"` with components:
+#' \describe{
+#'   \item{`p_bar`}{Matrix of mean signed sequential partial correlations
+#'     (real component). Upper triangle is meaningful; lower mirrors it;
+#'     diagonal is zero.}
+#'   \item{`s_bar`}{Matrix of mean local-volume components (imaginary
+#'     component). Values lie in \eqn{[0, 1]}; values near 1 indicate
+#'     near-zero source partial correlations.}
+#'   \item{`D_cpc`}{Scalar CPC determinant diagnostic.}
+#'   \item{`det_avg`}{Determinant of the Euclidean average matrix.}
+#'   \item{`R_avg`}{Euclidean (entrywise) average of the input matrices.}
+#'   \item{`N`}{Number of matrices.}
+#'   \item{`p`}{Number of variables.}
+#'   \item{`order`}{Variable ordering used.}
+#'   \item{`var_names`}{Variable labels.}
+#' }
+#'
+#' @seealso [seq_pcor()], [cpc_embed()], [plot.cpc()], [summary.cpc()]
+#'
+#' @references
+#' Martin, S. R. & Rast, P. (in prep.). When zero correlation is not
+#' independence: A complex-geometric view of determinant swelling.
+#'
+#' Lewandowski, D., Kurowicka, D., & Joe, H. (2009). Generating random
+#' correlation matrices based on vines and extended onion method.
+#' *Journal of Multivariate Analysis*, 100(9), 1989-2001.
+#'
+#' @examples
+#' # Minimal example from the paper: r = -.5 and r = .5
+#' R1 <- matrix(c(1, -.5, -.5, 1), 2, 2)
+#' R2 <- matrix(c(1,  .5,  .5, 1), 2, 2)
+#' d  <- cpc(list(R1, R2))
+#' print(d)
+#' # D_CPC = 0.75, det(avg) = 1.0, swelling ratio = 1.33
+#'
+#' # Four-node chain GGM with sign-heterogeneous bridge edge
+#' R_pos <- matrix(c(
+#'   1.000,  0.399,  0.205,  0.082,
+#'   0.399,  1.000,  0.513,  0.205,
+#'   0.205,  0.513,  1.000,  0.399,
+#'   0.082,  0.205,  0.399,  1.000), 4, 4,
+#'   dimnames = list(paste0("V", 1:4), paste0("V", 1:4)))
+#' R_neg <- matrix(c(
+#'   1.000,  0.399, -0.205, -0.082,
+#'   0.399,  1.000, -0.513, -0.205,
+#'  -0.205, -0.513,  1.000,  0.399,
+#'  -0.082, -0.205,  0.399,  1.000), 4, 4,
+#'   dimnames = list(paste0("V", 1:4), paste0("V", 1:4)))
+#' d <- cpc(list(R_pos, R_neg))
+#' summary(d)  # V2--V3 flagged as sign-heterogeneous
+#'
+#' # Works with a 3-D array (e.g. MCMC posterior draws)
+#' # arr <- array(c(R_pos, R_neg), dim = c(4, 4, 2))
+#' # cpc(arr)
+#'
+#' @export
+cpc <- function(matrices, order = NULL, var_names = NULL) {
+  ## normalise input ──────────────────────────────────────────────────────────
+  if (is.matrix(matrices)) {
+    matrices <- list(matrices)
+  } else if (is.array(matrices) && length(dim(matrices)) == 3L) {
+    N_in     <- dim(matrices)[3L]
+    matrices <- lapply(seq_len(N_in), function(i) matrices[, , i])
+  }
+  if (!is.list(matrices) || length(matrices) < 1L)
+    stop("'matrices' must be a matrix, a p x p x N array, or a non-empty list.")
+
+  p <- nrow(matrices[[1L]])
+  N <- length(matrices)
+
+  if (is.null(order))     order     <- seq_len(p)
+  if (is.null(var_names)) var_names <- rownames(matrices[[1L]])
+  if (is.null(var_names)) var_names <- as.character(seq_len(p))
+
+  ## sequential partial correlations for every matrix ─────────────────────────
+  pcor_list <- lapply(matrices, seq_pcor, order = order)
+
+  ## real component: mean signed partial correlation ──────────────────────────
+  p_bar <- Reduce("+", pcor_list) / N
+
+  ## imaginary component: mean local-volume ───────────────────────────────────
+  s_list <- lapply(pcor_list, function(pc) sqrt(pmax(1 - pc^2, 0)))
+  s_bar  <- Reduce("+", s_list) / N
+
+  ## D_CPC ────────────────────────────────────────────────────────────────────
+  D_cpc <- 1
+  for (k in 2:p)
+    for (j in seq_len(k - 1L))
+      D_cpc <- D_cpc * s_bar[j, k]^2
+
+  ## Euclidean average and its determinant ────────────────────────────────────
+  R_avg   <- Reduce("+", matrices) / N
+  det_avg <- det(R_avg)
+
+  rownames(p_bar) <- colnames(p_bar) <- var_names
+  rownames(s_bar) <- colnames(s_bar) <- var_names
+
+  structure(
+    list(p_bar = p_bar, s_bar = s_bar, D_cpc = D_cpc,
+         det_avg = det_avg, R_avg = R_avg,
+         N = N, p = p, order = order, var_names = var_names),
+    class = "cpc"
+  )
+}

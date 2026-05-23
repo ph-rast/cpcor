@@ -1,0 +1,236 @@
+
+# cpcor
+
+**Complex Partial-Correlation Diagnostic for Determinant Swelling**
+
+Correlation matrices are frequently averaged in psychometric and network
+applications — across studies, groups, persons, time windows, or
+posterior draws. Entrywise Euclidean averaging is convenient but can
+artificially inflate the determinant of the resulting matrix, making it
+appear closer to independence than any of the source matrices actually
+were. This is *determinant swelling*.
+
+The core mechanism is **sign cancellation**: two partial correlations of
+equal magnitude but opposite sign average to zero, yet neither source
+matrix is close to independence. A zero average edge is not the same as
+an absent edge.
+
+`cpcor` implements the *complex partial-correlation (CPC) embedding*
+(Martin & Rast, in prep.) as a lightweight diagnostic. Each sequential
+partial correlation $\rho$ is mapped to the point on the unit semicircle
+
+$$z = \rho + i\sqrt{1 - \rho^2}$$
+
+The **real part** records the signed association. The **imaginary part**
+records the local determinant contribution $\sqrt{1 - \rho^2}$. When a
+real-valued average is near zero, the imaginary average distinguishes
+two cases:
+
+| $\bar{s} \approx 1$ | $\bar{s} \ll 1$ |
+|----|----|
+| Genuinely weak dependence in all source matrices | Strong dependence in each matrix, but sign varies — cancellation, not absence |
+
+## Installation
+
+``` r
+# install.packages("remotes")
+remotes::install_github("ph-rast/cpcor")
+```
+
+## Core functions
+
+| Function | Purpose |
+|----|----|
+| `seq_pcor(R)` | Decompose a correlation matrix into sequential partial correlations |
+| `cpc_embed(R)` | Complex embedding of a single matrix |
+| `cpc(matrices)` | Main diagnostic: accepts a list, 3-D array, or single matrix |
+| `summary(d)` | Edge-level table with flagged sign-heterogeneous edges |
+| `plot(d)` | Scatter plot of |
+
+------------------------------------------------------------------------
+
+## Examples
+
+``` r
+library(cpcor)
+```
+
+### 1 · Sequential partial correlations
+
+`seq_pcor()` decomposes a correlation matrix into sequential (Cholesky)
+partial correlations $\rho_{jk|1:(j-1)}$ such that the determinant
+factorises exactly as a product of $(1 - \rho^2)$ terms:
+
+``` r
+R <- matrix(c(1, .5, .3,
+              .5,  1, .4,
+              .3, .4,  1), 3, 3,
+            dimnames = list(c("A", "B", "C"), c("A", "B", "C")))
+
+pc <- seq_pcor(R)
+round(pc, 4)
+#>     A      B      C
+#> A 0.0 0.5000 0.3000
+#> B 0.5 0.0000 0.3026
+#> C 0.3 0.3026 0.0000
+
+# Determinant factorises exactly
+prod(1 - pc[upper.tri(pc)]^2)
+#> [1] 0.62
+det(R)
+#> [1] 0.62
+```
+
+Entry `[j, k]` (j \< k) holds $\rho_{jk|1:(j-1)}$; the lower triangle
+mirrors it; the diagonal is zero. A different variable `order` gives a
+different factorisation but the same determinant.
+
+### 2 · Single-matrix embedding
+
+`cpc_embed()` maps each sequential partial correlation to the unit
+semicircle. The real part is the signed correlation; the imaginary part
+is $\sqrt{1 - \rho^2}$:
+
+``` r
+cpc_embed(matrix(c(1, .5, .5, 1), 2, 2))
+#>                [,1]           [,2]
+#> [1,] 0.0+1.0000000i 0.5+0.8660254i
+#> [2,] 0.5+0.8660254i 0.0+1.0000000i
+```
+
+The modulus of every off-diagonal entry equals 1 — all points lie on the
+unit semicircle.
+
+### 3 · Minimal swelling example
+
+Two $2 \times 2$ matrices with correlations $r = -0.5$ and $r = +0.5$.
+Their average has $r = 0$ and determinant 1, even though neither source
+is close to the identity:
+
+``` r
+R1 <- matrix(c(1, -.5, -.5, 1), 2, 2)
+R2 <- matrix(c(1,  .5,  .5, 1), 2, 2)
+
+d <- cpc(list(R1, R2))
+print(d)
+#> Complex Partial-Correlation Diagnostic
+#> ----------------------------------------
+#> Matrices averaged: 2 
+#> Variables        : 2 
+#> 
+#> Mean signed partial correlation (Re):
+#>     1   2
+#> 1   .   0
+#> 2   0   .
+#> 
+#> Mean local-volume component (Im):
+#>       1     2
+#> 1     . 0.866
+#> 2 0.866     .
+#> 
+#> D_CPC            : 0.7500
+#> det(avg)         : 1.0000
+#> Swelling ratio   : 1.333
+```
+
+The real component is zero — signed association cancelled. The imaginary
+component $\bar{s} = 0.866 = \sqrt{0.75}$ is well below 1, flagging that
+the edge was not trivially absent in either source matrix. The swelling
+ratio 1.33 quantifies how much the determinant of the average exceeds
+what the source determinants would predict.
+
+### 4 · Four-node chain GGM with sign-heterogeneous bridge
+
+A chain network $1 - 2 - 3 - 4$ where the bridge edge (V2, V3) has
+partial correlation $+0.45$ in one network and $-0.45$ in the other. All
+other edges are identical across networks.
+
+``` r
+R_pos <- matrix(c(
+  1.000,  0.399,  0.205,  0.082,
+  0.399,  1.000,  0.513,  0.205,
+  0.205,  0.513,  1.000,  0.399,
+  0.082,  0.205,  0.399,  1.000), 4, 4,
+  dimnames = list(paste0("V", 1:4), paste0("V", 1:4)))
+
+R_neg <- matrix(c(
+  1.000,  0.399, -0.205, -0.082,
+  0.399,  1.000, -0.513, -0.205,
+ -0.205, -0.513,  1.000,  0.399,
+ -0.082, -0.205,  0.399,  1.000), 4, 4,
+  dimnames = list(paste0("V", 1:4), paste0("V", 1:4)))
+```
+
+``` r
+d4 <- cpc(list(R_pos, R_neg))
+summary(d4)
+#> CPC Diagnostic Summary
+#> ----------------------
+#> Matrices averaged : 2
+#> D_CPC             : 0.5209
+#> det(avg)          : 0.7069
+#> Swelling ratio    : 1.357
+#> 
+#> Potentially sign-heterogeneous edges (|Re| < 0.10 and Im < 0.95):
+#>    Edge Re    Im
+#>  V2--V3  0 0.877
+#> 
+#> All edges:
+#>    Edge     Re     Im  Flag
+#>  V1--V2 0.3990 0.9170 FALSE
+#>  V1--V3 0.0000 0.9788 FALSE
+#>  V2--V3 0.0000 0.8770  TRUE
+#>  V1--V4 0.0000 0.9966 FALSE
+#>  V2--V4 0.0000 0.9821 FALSE
+#>  V3--V4 0.3497 0.9368 FALSE
+```
+
+The Euclidean average has a zero entry for V2–V3, suggesting no bridge.
+The CPC diagnostic flags this edge: Im = 0.877 indicates that the bridge
+carried substantial dependence in both source networks — the zero
+average reflects cancellation, not absence.
+
+Compare V1–V3 (Re = 0, Im = 0.979): the imaginary component is near 1,
+confirming this edge was genuinely near zero in both sources — true
+near-independence, not sign cancellation.
+
+### 5 · Diagnostic plot
+
+``` r
+plot(d4, label = TRUE)
+#> Warning in plot.cpc(d4, label = TRUE): Install 'ggrepel' for non-overlapping
+#> labels; falling back to geom_text.
+```
+
+<img src="man/figures/README-chain_plot-1.png" alt="CPC diagnostic scatter plot" width="70%" />
+
+Each point is one edge. The x-axis is the absolute mean signed partial
+correlation; the y-axis is the mean local-volume component. Edges in the
+lower-left region (red) combine a near-zero average with nontrivial
+local volume — the signature of sign-heterogeneous cancellation.
+
+------------------------------------------------------------------------
+
+## Use with posterior draws (MCMC)
+
+`cpc()` accepts a $p \times p \times N$ array, making it straightforward
+to apply to posterior samples from a Bayesian GGM:
+
+``` r
+# post_pcors is a p x p x iter array of posterior partial correlations
+# (e.g. from BGGM::explore()$post_samp$pcors)
+d <- cpc(post_pcors)
+summary(d)
+```
+
+A near-zero posterior mean edge with Im $\ll$ 1 suggests that the
+posterior distribution straddles zero — genuine sign uncertainty in the
+data — rather than concentrating near zero.
+
+------------------------------------------------------------------------
+
+## Reference
+
+Martin, S. R. & Rast, P. (in prep.). *When zero correlation is not
+independence: A complex-geometric view of determinant swelling.* Target
+journal: *Psychometrika.*
