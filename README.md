@@ -43,9 +43,9 @@ remotes::install_github("ph-rast/cpcor")
 |----|----|
 | `seq_pcor(R)` | Decompose a correlation matrix into sequential partial correlations |
 | `cpc_embed(R)` | Complex embedding of a single matrix |
-| `cpc(matrices)` | Main diagnostic: accepts a list, 3-D array, or single matrix |
+| `cpc(matrices, weights)` | Main diagnostic; accepts a list, 3-D array, or single matrix; optional BMA/posterior weights |
 | `summary(d)` | Edge-level table with flagged sign-heterogeneous edges |
-| `plot(d)` | Scatter plot of |
+| `plot(d)` | Scatter plot of \|Re\| vs Im, one point per edge |
 
 ------------------------------------------------------------------------
 
@@ -117,6 +117,7 @@ print(d)
 #> ----------------------------------------
 #> Matrices averaged: 2 
 #> Variables        : 2 
+#> Weights          : uniform
 #> 
 #> Mean signed partial correlation (Re):
 #>     1   2
@@ -211,6 +212,55 @@ local volume — the signature of sign-heterogeneous cancellation.
 
 ------------------------------------------------------------------------
 
+## Weighted averaging and BMA
+
+By default `cpc()` weights all matrices equally. Pass a `weights` vector
+to use BMA model weights, importance weights, or any other non-uniform
+scheme. Weights are normalised to sum to one internally, so raw model
+probabilities can be passed directly.
+
+``` r
+# Suppose R_pos receives 60% of posterior weight, R_neg 30%, and a
+# near-independence matrix 10%
+R_ind <- diag(4)
+dimnames(R_ind) <- list(paste0("V", 1:4), paste0("V", 1:4))
+
+d_bma <- cpc(list(R_pos, R_neg, R_ind), weights = c(0.6, 0.3, 0.1))
+print(d_bma)
+#> Complex Partial-Correlation Diagnostic
+#> ----------------------------------------
+#> Matrices averaged: 3 
+#> Variables        : 4 
+#> Weights          : 0.6  0.3  0.1 
+#> 
+#> Mean signed partial correlation (Re):
+#>       V1    V2    V3    V4
+#> V1     . 0.359 0.061 0.025
+#> V2 0.359     . 0.144 0.057
+#> V3 0.061 0.144     . 0.315
+#> V4 0.025 0.057 0.315     .
+#> 
+#> Mean local-volume component (Im):
+#>       V1    V2    V3    V4
+#> V1     . 0.925 0.981 0.997
+#> V2 0.925     . 0.889 0.984
+#> V3 0.981 0.889     . 0.943
+#> V4 0.997 0.984 0.943     .
+#> 
+#> D_CPC            : 0.5575
+#> det(avg)         : 0.7407
+#> Swelling ratio   : 1.328
+```
+
+The print output shows the weight vector so it is clear the result is
+not a simple average. With 60% weight on the positive-bridge network,
+the real component of V2–V3 is no longer exactly zero — the dominant
+model pulls it toward positive territory. But the imaginary component
+remains well below 1, confirming that the bridge is sign-heterogeneous
+across the model space.
+
+------------------------------------------------------------------------
+
 ## Use with posterior draws (MCMC)
 
 `cpc()` accepts a $p \times p \times N$ array, making it straightforward
@@ -223,7 +273,15 @@ d <- cpc(post_pcors)
 summary(d)
 ```
 
-A near-zero posterior mean edge with Im $\ll$ 1 suggests that the
+For model-averaged posteriors where each draw carries an importance
+weight, pass those weights directly:
+
+``` r
+d <- cpc(post_pcors, weights = importance_weights)
+summary(d)
+```
+
+A near-zero weighted-mean edge with Im $\ll$ 1 suggests that the
 posterior distribution straddles zero — genuine sign uncertainty in the
 data — rather than concentrating near zero.
 

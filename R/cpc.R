@@ -35,10 +35,15 @@ cpc_embed <- function(R, order = seq_len(nrow(R))) {
 #' Computes the CPC diagnostic for a collection of correlation matrices.
 #' For each sequential partial-correlation coordinate the diagnostic records:
 #'
-#' * **Real component** \eqn{\bar{\rho}_{jk}}: mean signed partial correlation
-#'   across all \eqn{N} matrices.
-#' * **Imaginary component** \eqn{\bar{s}_{jk}}: mean local-volume quantity
-#'   \eqn{N^{-1}\sum_n \sqrt{1 - \rho_{n,jk}^2}}.
+#' * **Real component** \eqn{\bar{\rho}_{jk}}: weighted mean signed partial
+#'   correlation, \eqn{\sum_n w_n \rho_{n,jk|1:(j-1)}}.
+#' * **Imaginary component** \eqn{\bar{s}_{jk}}: weighted mean local-volume
+#'   quantity, \eqn{\sum_n w_n \sqrt{1 - \rho_{n,jk}^2}}.
+#'
+#' Uniform weights (\eqn{w_n = 1/N}) recover the simple arithmetic mean.
+#' Non-uniform weights (e.g. BMA model weights or importance weights for
+#' posterior draws) allow the diagnostic to reflect the contribution of each
+#' matrix proportionally.
 #'
 #' When the real component of an averaged edge is near zero, the imaginary
 #' component distinguishes two cases:
