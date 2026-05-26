@@ -142,24 +142,27 @@ what the source determinants would predict.
 
 ### 4 · Four-node chain GGM with sign-heterogeneous bridge
 
-A chain network $1 - 2 - 3 - 4$ where the bridge edge (V2, V3) has
-partial correlation $+0.45$ in one network and $-0.45$ in the other. All
-other edges are identical across networks.
+A chain network $1 - 2 - 3 - 4$ specified by its sequential partial
+correlations: $\rho_{12} = 0.35$, $\rho_{23|1} = \pm 0.45$ (the bridge),
+$\rho_{34|12} = 0.35$, all others zero. The raw correlation matrices are
+back-transformed from these values, so `seq_pcor` recovers exactly
+$\pm 0.45$ for the bridge edge.
 
 ``` r
+# Construct from sequential partial correlations directly
+r12 <- 0.35
+r23 <- 0.45 * sqrt(1 - r12^2)   # back-transformed raw correlation
+r34 <- 0.35 * sqrt(1 - 0.45^2)  # back-transformed raw correlation
+
 R_pos <- matrix(c(
-  1.000,  0.399,  0.205,  0.082,
-  0.399,  1.000,  0.513,  0.205,
-  0.205,  0.513,  1.000,  0.399,
-  0.082,  0.205,  0.399,  1.000), 4, 4,
+  1,   r12,  0,   0,
+  r12, 1,    r23, 0,
+  0,   r23,  1,   r34,
+  0,   0,    r34, 1), 4, 4,
   dimnames = list(paste0("V", 1:4), paste0("V", 1:4)))
 
-R_neg <- matrix(c(
-  1.000,  0.399, -0.205, -0.082,
-  0.399,  1.000, -0.513, -0.205,
- -0.205, -0.513,  1.000,  0.399,
- -0.082, -0.205,  0.399,  1.000), 4, 4,
-  dimnames = list(paste0("V", 1:4), paste0("V", 1:4)))
+R_neg <- R_pos
+R_neg[2, 3] <- R_neg[3, 2] <- -r23
 ```
 
 ``` r
@@ -168,32 +171,48 @@ summary(d4)
 #> CPC Diagnostic Summary
 #> ----------------------
 #> Matrices averaged : 2
-#> D_CPC             : 0.5209
-#> det(avg)          : 0.7069
-#> Swelling ratio    : 1.357
+#> D_CPC             : 0.6141
+#> det(avg)          : 0.7918
+#> Swelling ratio    : 1.289
 #> 
 #> Potentially sign-heterogeneous edges (|Re| < 0.10 and Im < 0.95):
 #>    Edge Re    Im
-#>  V2--V3  0 0.877
+#>  V2--V3  0 0.893
 #> 
 #> All edges:
-#>    Edge     Re     Im  Flag
-#>  V1--V2 0.3990 0.9170 FALSE
-#>  V1--V3 0.0000 0.9788 FALSE
-#>  V2--V3 0.0000 0.8770  TRUE
-#>  V1--V4 0.0000 0.9966 FALSE
-#>  V2--V4 0.0000 0.9821 FALSE
-#>  V3--V4 0.3497 0.9368 FALSE
+#>    Edge   Re     Im  Flag
+#>  V1--V2 0.35 0.9367 FALSE
+#>  V1--V3 0.00 1.0000 FALSE
+#>  V2--V3 0.00 0.8930  TRUE
+#>  V1--V4 0.00 1.0000 FALSE
+#>  V2--V4 0.00 1.0000 FALSE
+#>  V3--V4 0.35 0.9367 FALSE
 ```
 
+The summary header reports two scalar quantities:
+
+- **det(avg)** is the determinant of the Euclidean (entrywise) average
+  matrix $\bar{R}_E$. A larger determinant means more generalized
+  variance — the averaged matrix is closer to independence than the
+  source matrices were.
+- **D_CPC** is the CPC determinant diagnostic: the product of squared
+  mean imaginary components across all sequential partial-correlation
+  coordinates, $D_\text{CPC} = \prod_{j<k} \bar{s}_{jk}^2$. It
+  summarises how much local dependence the source matrices contained on
+  average, regardless of sign.
+- **Swelling ratio** det(avg) / D_CPC quantifies how much the
+  determinant has been inflated by averaging. A ratio of 1.29 here means
+  the averaged matrix looks 29% more independent than the source
+  matrices actually were.
+
 The Euclidean average has a zero entry for V2–V3, suggesting no bridge.
-The CPC diagnostic flags this edge: Im = 0.877 indicates that the bridge
+The CPC diagnostic flags this edge: Im = 0.893 indicates that the bridge
 carried substantial dependence in both source networks — the zero
 average reflects cancellation, not absence.
 
-Compare V1–V3 (Re = 0, Im = 0.979): the imaginary component is near 1,
-confirming this edge was genuinely near zero in both sources — true
-near-independence, not sign cancellation.
+Compare V1–V3 (Re = 0, Im = 1.000): the imaginary component is exactly
+1, confirming this edge was genuinely absent in both sources — true
+independence, not sign cancellation.
 
 ### 5 · Diagnostic plot
 
@@ -235,21 +254,21 @@ print(d_bma)
 #> 
 #> Mean signed partial correlation (Re):
 #>       V1    V2    V3    V4
-#> V1     . 0.359 0.061 0.025
-#> V2 0.359     . 0.144 0.057
-#> V3 0.061 0.144     . 0.315
-#> V4 0.025 0.057 0.315     .
+#> V1     . 0.315 0.000 0.000
+#> V2 0.315     . 0.135 0.000
+#> V3 0.000 0.135     . 0.315
+#> V4 0.000 0.000 0.315     .
 #> 
 #> Mean local-volume component (Im):
 #>       V1    V2    V3    V4
-#> V1     . 0.925 0.981 0.997
-#> V2 0.925     . 0.889 0.984
-#> V3 0.981 0.889     . 0.943
-#> V4 0.997 0.984 0.943     .
+#> V1     . 0.943 1.000 1.000
+#> V2 0.943     . 0.904 1.000
+#> V3 1.000 0.904     . 0.943
+#> V4 1.000 1.000 0.943     .
 #> 
-#> D_CPC            : 0.5575
-#> det(avg)         : 0.7407
-#> Swelling ratio   : 1.328
+#> D_CPC            : 0.6460
+#> det(avg)         : 0.8135
+#> Swelling ratio   : 1.259
 ```
 
 The print output shows the weight vector so it is clear the result is

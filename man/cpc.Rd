@@ -80,24 +80,26 @@ d  <- cpc(list(R1, R2))
 print(d)
 # D_CPC = 0.75, det(avg) = 1.0, swelling ratio = 1.33
 
-# Four-node chain GGM with sign-heterogeneous bridge edge
+# Four-node chain GGM with sign-heterogeneous bridge edge.
+# Constructed from sequential partial correlations: rho_12 = 0.35,
+# rho_23|1 = +/-0.45 (bridge), rho_34|12 = 0.35, all others zero.
+r12 <- 0.35
+r23 <- 0.45 * sqrt(1 - r12^2)
+r34 <- 0.35 * sqrt(1 - 0.45^2)
 R_pos <- matrix(c(
-  1.000,  0.399,  0.205,  0.082,
-  0.399,  1.000,  0.513,  0.205,
-  0.205,  0.513,  1.000,  0.399,
-  0.082,  0.205,  0.399,  1.000), 4, 4,
+  1,   r12,  0,   0,
+  r12, 1,    r23, 0,
+  0,   r23,  1,   r34,
+  0,   0,    r34, 1), 4, 4,
   dimnames = list(paste0("V", 1:4), paste0("V", 1:4)))
-R_neg <- matrix(c(
-  1.000,  0.399, -0.205, -0.082,
-  0.399,  1.000, -0.513, -0.205,
- -0.205, -0.513,  1.000,  0.399,
- -0.082, -0.205,  0.399,  1.000), 4, 4,
-  dimnames = list(paste0("V", 1:4), paste0("V", 1:4)))
+R_neg <- R_pos
+R_neg[2, 3] <- R_neg[3, 2] <- -r23
 d <- cpc(list(R_pos, R_neg))
 summary(d)  # V2--V3 flagged as sign-heterogeneous
 
 # BMA example: three matrices with unequal model weights
 R3 <- diag(4)
+dimnames(R3) <- list(paste0("V", 1:4), paste0("V", 1:4))
 d_bma <- cpc(list(R_pos, R_neg, R3), weights = c(0.6, 0.3, 0.1))
 print(d_bma)
 
