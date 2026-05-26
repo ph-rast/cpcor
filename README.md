@@ -129,9 +129,9 @@ print(d)
 #> 1     . 0.866
 #> 2 0.866     .
 #> 
-#> D_CPC            : 0.7500
-#> det(avg)         : 1.0000
-#> Swelling ratio   : 1.333
+#> D_CPC           : 0.7500
+#> det(avg)        : 1.0000
+#> Swelling ratio  : 1.333
 ```
 
 The real component is zero — signed association cancelled. The imaginary
@@ -191,15 +191,15 @@ summary(d4)
 
 The summary header reports two scalar quantities:
 
-- **det(avg)** is the determinant of the Euclidean (entrywise) average
-  matrix $\bar{R}_E$. A larger determinant means more generalized
-  variance — the averaged matrix is closer to independence than the
-  source matrices were.
 - **D_CPC** is the CPC determinant diagnostic: the product of squared
   mean imaginary components across all sequential partial-correlation
   coordinates, $D_\text{CPC} = \prod_{j<k} \bar{s}_{jk}^2$. It
   summarises how much local dependence the source matrices contained on
   average, regardless of sign.
+- **det(avg)** is the determinant of the Euclidean (entrywise) average
+  matrix $\bar{R}_E$. A larger determinant means more generalized
+  variance — the averaged matrix is closer to independence than the
+  source matrices were.
 - **Swelling ratio** det(avg) / D_CPC quantifies how much the
   determinant has been inflated by averaging. A ratio of 1.29 here means
   the averaged matrix looks 29% more independent than the source
@@ -213,6 +213,17 @@ average reflects cancellation, not absence.
 Compare V1–V3 (Re = 0, Im = 1.000): the imaginary component is exactly
 1, confirming this edge was genuinely absent in both sources — true
 independence, not sign cancellation.
+
+The flagging thresholds (`|Re| < 0.10` and `Im < 0.95`) are conventional
+starting points, not formally derived. The Im threshold of 0.95
+corresponds to source partial correlations averaging at least
+$\sqrt{1 - 0.95^2} \approx
+0.31$ in magnitude — a reasonable lower bound for “nontrivial
+dependence” in many psychometric applications, but too lenient if small
+partial correlations (say, 0.10–0.15) are substantively meaningful. Both
+thresholds can be adjusted via
+`summary(d, threshold_re = ..., threshold_im = ...)` and
+`plot(d, threshold_re = ..., threshold_im = ...)`.
 
 ### 5 · Diagnostic plot
 
@@ -266,9 +277,9 @@ print(d_bma)
 #> V3 1.000 0.904     . 0.943
 #> V4 1.000 1.000 0.943     .
 #> 
-#> D_CPC            : 0.6460
-#> det(avg)         : 0.8135
-#> Swelling ratio   : 1.259
+#> D_CPC           : 0.6460
+#> det(avg)        : 0.8135
+#> Swelling ratio  : 1.259
 ```
 
 The print output shows the weight vector so it is clear the result is
@@ -282,27 +293,37 @@ across the model space.
 
 ## Use with posterior draws (MCMC)
 
-`cpc()` accepts a $p \times p \times N$ array, making it straightforward
-to apply to posterior samples from a Bayesian GGM:
+`cpc()` accepts a $p \times p \times N$ array directly, so posterior
+samples from a Bayesian GGM can be passed without any reshaping. The
+example below uses the PTSD symptom data included in the
+[BGGM](https://github.com/donaldRwilliams/BGGM) package:
 
 ``` r
-# post_pcors is a p x p x iter array of posterior partial correlations
-# (e.g. from BGGM::explore()$post_samp$pcors)
-d <- cpc(post_pcors)
+library(BGGM)
+
+# Fit an exploratory Bayesian GGM (partial correlations) to PTSD symptoms
+fit <- BGGM::explore(ptsd, iter = 5000)
+
+# fit$post_samp$pcors is a p x p x iter array of posterior partial correlations
+# (diagonal = 0, not 1 — use from_pcors = TRUE to bypass the Cholesky step)
+d <- cpc(fit$post_samp$pcors, from_pcors = TRUE)
 summary(d)
+plot(d, label = TRUE)
 ```
+
+A near-zero posterior mean edge (Re $\approx$ 0) with Im $\ll$ 1
+indicates that the posterior distribution spans zero — the partial
+correlation is genuinely sign-uncertain across draws — rather than
+concentrating near zero because the association is truly weak.
 
 For model-averaged posteriors where each draw carries an importance
-weight, pass those weights directly:
+weight (e.g. from SMC or importance sampling), pass those weights
+directly:
 
 ``` r
-d <- cpc(post_pcors, weights = importance_weights)
+d <- cpc(fit$post_samp$pcors, from_pcors = TRUE, weights = importance_weights)
 summary(d)
 ```
-
-A near-zero weighted-mean edge with Im $\ll$ 1 suggests that the
-posterior distribution straddles zero — genuine sign uncertainty in the
-data — rather than concentrating near zero.
 
 ------------------------------------------------------------------------
 

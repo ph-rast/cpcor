@@ -31,11 +31,13 @@ print.cpc <- function(x, digits = 3L, ...) {
   print(s_pr, na.print = "  .")
   cat("\n")
 
-  swelling <- if (x$D_cpc > .Machine$double.eps) x$det_avg / x$D_cpc else NA_real_
-  cat(sprintf("D_CPC            : %.4f\n", x$D_cpc))
-  cat(sprintf("det(avg)         : %.4f\n", x$det_avg))
-  if (!is.na(swelling))
-    cat(sprintf("Swelling ratio   : %.3f\n", swelling))
+  cat(sprintf("D_CPC           : %.4f\n", x$D_cpc))
+  if (!is.na(x$det_avg)) {
+    cat(sprintf("det(avg)        : %.4f\n", x$det_avg))
+    swelling <- if (x$D_cpc > .Machine$double.eps) x$det_avg / x$D_cpc else NA_real_
+    if (!is.na(swelling))
+      cat(sprintf("Swelling ratio  : %.3f\n", swelling))
+  }
   invisible(x)
 }
 
@@ -50,9 +52,14 @@ print.cpc <- function(x, digits = 3L, ...) {
 #'
 #' @param object An object of class `"cpc"`.
 #' @param threshold_re Numeric. Edges with \eqn{|\bar{\rho}|} below this
-#'   value are considered near zero (default 0.1).
+#'   value are considered near zero (default 0.1, a conventional small-effect
+#'   threshold for partial correlations).
 #' @param threshold_im Numeric. Edges with \eqn{\bar{s}} below this value are
-#'   considered to carry nontrivial local volume (default 0.95).
+#'   considered to carry nontrivial local volume (default 0.95, which
+#'   corresponds to source partial correlations averaging at least
+#'   \eqn{\sqrt{1 - 0.95^2} \approx 0.31} in magnitude). Both defaults are
+#'   conventional starting points; appropriate values depend on the scale of
+#'   partial correlations in the application.
 #' @param ... Currently ignored.
 #'
 #' @return An object of class `"summary.cpc"`.
@@ -102,9 +109,11 @@ print.summary.cpc <- function(x, ...) {
   cat("----------------------\n")
   cat(sprintf("Matrices averaged : %d\n", x$N))
   cat(sprintf("D_CPC             : %.4f\n", x$D_cpc))
-  cat(sprintf("det(avg)          : %.4f\n", x$det_avg))
-  if (x$D_cpc > .Machine$double.eps)
-    cat(sprintf("Swelling ratio    : %.3f\n", x$det_avg / x$D_cpc))
+  if (!is.na(x$det_avg)) {
+    cat(sprintf("det(avg)          : %.4f\n", x$det_avg))
+    if (x$D_cpc > .Machine$double.eps)
+      cat(sprintf("Swelling ratio    : %.3f\n", x$det_avg / x$D_cpc))
+  }
   cat("\n")
 
   flagged <- x$dat[x$dat$Flag, , drop = FALSE]
@@ -175,7 +184,7 @@ plot.cpc <- function(x, threshold_re = 0.1, threshold_im = 0.95,
   dat  <- data.frame(edge = edge, abs_re = abs_re, im = im, flag = flag,
                      stringsAsFactors = FALSE)
 
-  swelling_str <- if (x$D_cpc > .Machine$double.eps)
+  swelling_str <- if (!is.na(x$det_avg) && x$D_cpc > .Machine$double.eps)
     sprintf("%.3f", x$det_avg / x$D_cpc) else "NA"
 
   p_out <- ggplot2::ggplot(

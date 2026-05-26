@@ -10,10 +10,15 @@
 \item{object}{An object of class \code{"cpc"}.}
 
 \item{threshold_re}{Numeric. Edges with \eqn{|\bar{\rho}|} below this
-value are considered near zero (default 0.1).}
+value are considered near zero (default 0.1, a conventional small-effect
+threshold for partial correlations).}
 
 \item{threshold_im}{Numeric. Edges with \eqn{\bar{s}} below this value are
-considered to carry nontrivial local volume (default 0.95).}
+considered to carry nontrivial local volume (default 0.95, which
+corresponds to source partial correlations averaging at least
+\eqn{\sqrt{1 - 0.95^2} \approx 0.31} in magnitude). Both defaults are
+conventional starting points; appropriate values depend on the scale of
+partial correlations in the application.}
 
 \item{...}{Currently ignored.}
 }

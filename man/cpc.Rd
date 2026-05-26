@@ -4,7 +4,13 @@
 \alias{cpc}
 \title{Complex partial-correlation diagnostic for determinant swelling}
 \usage{
-cpc(matrices, order = NULL, var_names = NULL, weights = NULL)
+cpc(
+  matrices,
+  order = NULL,
+  var_names = NULL,
+  weights = NULL,
+  from_pcors = FALSE
+)
 }
 \arguments{
 \item{matrices}{A list of symmetric positive-definite correlation matrices
@@ -20,24 +26,39 @@ dimnames when available.}
 \item{weights}{Optional numeric vector of length \eqn{N}. Non-negative
 model or posterior weights (e.g. BMA weights). Normalised to sum to one
 internally. Defaults to uniform weights (\eqn{1/N} each).}
+
+\item{from_pcors}{Logical. If \code{TRUE}, each input matrix is treated as a
+GGM partial correlation matrix — as returned, for example, by
+\code{fit$post_samp$pcors} in \pkg{BGGM} — rather than a correlation matrix.
+In this mode the off-diagonal entries are embedded directly as
+\eqn{z_{ij} = \rho_{ij|\text{rest}} + i\sqrt{1-\rho_{ij|\text{rest}}^2}},
+bypassing the sequential (Cholesky) decomposition. The diagnostic
+interpretation is the same: \eqn{\bar{s}_{ij} \ll 1} with
+\eqn{|\bar{\rho}_{ij}| \approx 0} flags sign-heterogeneous posterior
+edges. Because the Cholesky factorisation is not used, the result is
+order-independent and \code{det_avg} is not computed. Defaults to \code{FALSE}.}
 }
 \value{
 An object of class \code{"cpc"} with components:
 \describe{
-\item{\code{p_bar}}{Matrix of mean signed sequential partial correlations
-(real component). Upper triangle is meaningful; lower mirrors it;
-diagonal is zero.}
+\item{\code{p_bar}}{Matrix of mean signed partial correlations (real
+component). For \code{from_pcors = FALSE} these are sequential (Cholesky)
+partial correlations; for \code{from_pcors = TRUE} they are GGM partial
+correlations. Upper triangle is meaningful; lower mirrors it; diagonal
+is zero.}
 \item{\code{s_bar}}{Matrix of mean local-volume components (imaginary
 component). Values lie in \eqn{[0, 1]}; values near 1 indicate
 near-zero source partial correlations.}
 \item{\code{D_cpc}}{Scalar CPC determinant diagnostic.}
-\item{\code{det_avg}}{Determinant of the Euclidean average matrix.}
+\item{\code{det_avg}}{Determinant of the Euclidean average matrix
+(\code{from_pcors = FALSE} only; \code{NA} otherwise).}
 \item{\code{R_avg}}{Euclidean (entrywise) weighted average of the input matrices.}
 \item{\code{N}}{Number of matrices.}
 \item{\code{p}}{Number of variables.}
-\item{\code{order}}{Variable ordering used.}
+\item{\code{order}}{Variable ordering used (\code{from_pcors = FALSE} only).}
 \item{\code{var_names}}{Variable labels.}
 \item{\code{weights}}{Normalised weight vector of length \eqn{N}.}
+\item{\code{from_pcors}}{Logical; records which input mode was used.}
 }
 }
 \description{

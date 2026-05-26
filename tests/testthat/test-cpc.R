@@ -234,3 +234,70 @@ test_that("plot.cpc returns a ggplot object", {
   plt <- plot(d)
   expect_true(inherits(plt, "ggplot"))
 })
+
+# ── from_pcors ────────────────────────────────────────────────────────────────
+
+# Helper: strip diagonal (GGM pcor format, diagonal = 0)
+as_pcor_mat <- function(R) {
+  pc <- seq_pcor(R)
+  diag(pc) <- 0
+  pc
+}
+
+test_that("from_pcors = TRUE returns a cpc object", {
+  pc1 <- as_pcor_mat(R_pos)
+  pc2 <- as_pcor_mat(R_neg)
+  d   <- cpc(list(pc1, pc2), from_pcors = TRUE)
+  expect_s3_class(d, "cpc")
+})
+
+test_that("from_pcors = TRUE sets det_avg to NA", {
+  pc1 <- as_pcor_mat(R_pos)
+  d   <- cpc(list(pc1), from_pcors = TRUE)
+  expect_true(is.na(d$det_avg))
+})
+
+test_that("from_pcors = TRUE stores from_pcors = TRUE in output", {
+  pc1 <- as_pcor_mat(R_pos)
+  d   <- cpc(list(pc1), from_pcors = TRUE)
+  expect_true(d$from_pcors)
+})
+
+test_that("from_pcors = TRUE: p_bar and s_bar match direct embedding of single matrix", {
+  # For a single matrix with from_pcors = TRUE, p_bar should equal the
+  # off-diagonal of the input and s_bar should equal sqrt(1 - p_bar^2)
+  pc1 <- as_pcor_mat(R_pos)
+  d   <- cpc(list(pc1), from_pcors = TRUE)
+  ut  <- upper.tri(pc1)
+  expect_equal(d$p_bar[ut], pc1[ut], tolerance = 1e-10)
+  expect_equal(d$s_bar[ut], sqrt(1 - pc1[ut]^2), tolerance = 1e-10)
+})
+
+test_that("from_pcors = TRUE: 2x2 agrees with standard mode for same partial correlation", {
+  # For a 2x2 correlation matrix, the single sequential pcor equals the
+  # correlation itself, so from_pcors = TRUE and FALSE should give same p_bar
+  r    <- 0.4
+  R    <- R2(r)
+  pc   <- matrix(c(0, r, r, 0), 2, 2)
+  d_std  <- cpc(list(R))
+  d_pcor <- cpc(list(pc), from_pcors = TRUE)
+  expect_equal(d_std$p_bar[1, 2], d_pcor$p_bar[1, 2], tolerance = 1e-10)
+  expect_equal(d_std$s_bar[1, 2], d_pcor$s_bar[1, 2], tolerance = 1e-10)
+})
+
+test_that("from_pcors = FALSE errors when diagonal != 1", {
+  pc1 <- as_pcor_mat(R_pos)   # diagonal = 0
+  expect_error(cpc(list(pc1), from_pcors = FALSE), "correlation matrix")
+})
+
+test_that("print.cpc works without error when from_pcors = TRUE", {
+  pc1 <- as_pcor_mat(R_pos)
+  d   <- cpc(list(pc1, as_pcor_mat(R_neg)), from_pcors = TRUE)
+  expect_output(print(d))
+})
+
+test_that("summary.cpc works without error when from_pcors = TRUE", {
+  pc1 <- as_pcor_mat(R_pos)
+  d   <- cpc(list(pc1, as_pcor_mat(R_neg)), from_pcors = TRUE)
+  expect_output(print(summary(d)))
+})

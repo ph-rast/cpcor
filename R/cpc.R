@@ -70,23 +70,37 @@ cpc_embed <- function(R, order = seq_len(nrow(R))) {
 #' @param weights Optional numeric vector of length \eqn{N}. Non-negative
 #'   model or posterior weights (e.g. BMA weights). Normalised to sum to one
 #'   internally. Defaults to uniform weights (\eqn{1/N} each).
+#' @param from_pcors Logical. If `TRUE`, each input matrix is treated as a
+#'   GGM partial correlation matrix — as returned, for example, by
+#'   `fit$post_samp$pcors` in \pkg{BGGM} — rather than a correlation matrix.
+#'   In this mode the off-diagonal entries are embedded directly as
+#'   \eqn{z_{ij} = \rho_{ij|\text{rest}} + i\sqrt{1-\rho_{ij|\text{rest}}^2}},
+#'   bypassing the sequential (Cholesky) decomposition. The diagnostic
+#'   interpretation is the same: \eqn{\bar{s}_{ij} \ll 1} with
+#'   \eqn{|\bar{\rho}_{ij}| \approx 0} flags sign-heterogeneous posterior
+#'   edges. Because the Cholesky factorisation is not used, the result is
+#'   order-independent and `det_avg` is not computed. Defaults to `FALSE`.
 #'
 #' @return An object of class `"cpc"` with components:
 #' \describe{
-#'   \item{`p_bar`}{Matrix of mean signed sequential partial correlations
-#'     (real component). Upper triangle is meaningful; lower mirrors it;
-#'     diagonal is zero.}
+#'   \item{`p_bar`}{Matrix of mean signed partial correlations (real
+#'     component). For `from_pcors = FALSE` these are sequential (Cholesky)
+#'     partial correlations; for `from_pcors = TRUE` they are GGM partial
+#'     correlations. Upper triangle is meaningful; lower mirrors it; diagonal
+#'     is zero.}
 #'   \item{`s_bar`}{Matrix of mean local-volume components (imaginary
 #'     component). Values lie in \eqn{[0, 1]}; values near 1 indicate
 #'     near-zero source partial correlations.}
 #'   \item{`D_cpc`}{Scalar CPC determinant diagnostic.}
-#'   \item{`det_avg`}{Determinant of the Euclidean average matrix.}
+#'   \item{`det_avg`}{Determinant of the Euclidean average matrix
+#'     (`from_pcors = FALSE` only; `NA` otherwise).}
 #'   \item{`R_avg`}{Euclidean (entrywise) weighted average of the input matrices.}
 #'   \item{`N`}{Number of matrices.}
 #'   \item{`p`}{Number of variables.}
-#'   \item{`order`}{Variable ordering used.}
+#'   \item{`order`}{Variable ordering used (`from_pcors = FALSE` only).}
 #'   \item{`var_names`}{Variable labels.}
 #'   \item{`weights`}{Normalised weight vector of length \eqn{N}.}
+#'   \item{`from_pcors`}{Logical; records which input mode was used.}
 #' }
 #'
 #' @seealso [seq_pcor()], [cpc_embed()], [plot.cpc()], [summary.cpc()]
@@ -135,7 +149,8 @@ cpc_embed <- function(R, order = seq_len(nrow(R))) {
 #' # cpc(arr)
 #'
 #' @export
-cpc <- function(matrices, order = NULL, var_names = NULL, weights = NULL) {
+cpc <- function(matrices, order = NULL, var_names = NULL, weights = NULL,
+                from_pcors = FALSE) {
   ## normalise input ──────────────────────────────────────────────────────────
   if (is.matrix(matrices)) {
     matrices <- list(matrices)
@@ -167,8 +182,16 @@ cpc <- function(matrices, order = NULL, var_names = NULL, weights = NULL) {
     weights <- weights / sum(weights)
   }
 
-  ## sequential partial correlations for every matrix ─────────────────────────
-  pcor_list <- lapply(matrices, seq_pcor, order = order)
+  ## get partial correlations for each matrix ─────────────────────────────────
+  if (from_pcors) {
+    pcor_list <- matrices
+  } else {
+    if (any(abs(diag(matrices[[1L]]) - 1) > 1e-6))
+      stop("Matrix 1 does not appear to be a correlation matrix (diagonal != 1).\n",
+           "For GGM partial correlation arrays (e.g. BGGM's fit$post_samp$pcors), ",
+           "set 'from_pcors = TRUE'.")
+    pcor_list <- lapply(matrices, seq_pcor, order = order)
+  }
 
   ## real component: weighted mean signed partial correlation ─────────────────
   p_bar <- Reduce("+", Map(function(w, pc) w * pc, weights, pcor_list))
@@ -185,7 +208,7 @@ cpc <- function(matrices, order = NULL, var_names = NULL, weights = NULL) {
 
   ## weighted Euclidean average and its determinant ───────────────────────────
   R_avg   <- Reduce("+", Map(function(w, R) w * R, weights, matrices))
-  det_avg <- det(R_avg)
+  det_avg <- if (from_pcors) NA_real_ else det(R_avg)
 
   rownames(p_bar) <- colnames(p_bar) <- var_names
   rownames(s_bar) <- colnames(s_bar) <- var_names
@@ -194,7 +217,7 @@ cpc <- function(matrices, order = NULL, var_names = NULL, weights = NULL) {
     list(p_bar = p_bar, s_bar = s_bar, D_cpc = D_cpc,
          det_avg = det_avg, R_avg = R_avg,
          N = N, p = p, order = order, var_names = var_names,
-         weights = weights),
+         weights = weights, from_pcors = from_pcors),
     class = "cpc"
   )
 }
