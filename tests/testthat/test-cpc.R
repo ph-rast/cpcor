@@ -164,6 +164,57 @@ test_that("summary.cpc respects threshold arguments", {
   expect_equal(sum(s_all$dat$Flag), 4 * 3 / 2)
 })
 
+# ── weights ───────────────────────────────────────────────────────────────────
+
+test_that("uniform explicit weights give same result as no weights", {
+  d_none <- cpc(list(R_pos, R_neg))
+  d_unif <- cpc(list(R_pos, R_neg), weights = c(0.5, 0.5))
+  expect_equal(d_none$p_bar,   d_unif$p_bar,   tolerance = 1e-10)
+  expect_equal(d_none$s_bar,   d_unif$s_bar,   tolerance = 1e-10)
+  expect_equal(d_none$D_cpc,   d_unif$D_cpc,   tolerance = 1e-10)
+  expect_equal(d_none$det_avg, d_unif$det_avg, tolerance = 1e-10)
+})
+
+test_that("weight of 1 on a single matrix collapses to that matrix's result", {
+  d_w  <- cpc(list(R_pos, R_neg), weights = c(1, 0))
+  d_s  <- cpc(R_pos)
+  expect_equal(d_w$p_bar,   d_s$p_bar,   tolerance = 1e-10)
+  expect_equal(d_w$s_bar,   d_s$s_bar,   tolerance = 1e-10)
+  expect_equal(d_w$det_avg, d_s$det_avg, tolerance = 1e-10)
+})
+
+test_that("unnormalised weights are rescaled to sum to one", {
+  d_raw  <- cpc(list(R_pos, R_neg), weights = c(2, 1))
+  d_norm <- cpc(list(R_pos, R_neg), weights = c(2/3, 1/3))
+  expect_equal(d_raw$p_bar, d_norm$p_bar, tolerance = 1e-10)
+})
+
+test_that("stored weights sum to one", {
+  d <- cpc(list(R_pos, R_neg), weights = c(3, 1))
+  expect_equal(sum(d$weights), 1, tolerance = 1e-10)
+})
+
+test_that("weighted p_bar matches manual weighted sum", {
+  w <- c(0.6, 0.4)
+  d <- cpc(list(R_pos, R_neg), weights = w)
+  pc_pos <- seq_pcor(R_pos)
+  pc_neg <- seq_pcor(R_neg)
+  expected_p_bar <- w[1] * pc_pos + w[2] * pc_neg
+  expect_equal(d$p_bar, expected_p_bar, tolerance = 1e-10)
+})
+
+test_that("weights error on wrong length", {
+  expect_error(cpc(list(R_pos, R_neg), weights = c(0.5, 0.3, 0.2)), "length")
+})
+
+test_that("weights error on negative value", {
+  expect_error(cpc(list(R_pos, R_neg), weights = c(1.5, -0.5)), "non-negative")
+})
+
+test_that("weights error when all zero", {
+  expect_error(cpc(list(R_pos, R_neg), weights = c(0, 0)), "zero")
+})
+
 # ── print methods ─────────────────────────────────────────────────────────────
 
 test_that("print.cpc produces output without error", {

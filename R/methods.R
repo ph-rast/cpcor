@@ -10,7 +10,14 @@ print.cpc <- function(x, digits = 3L, ...) {
   cat("Complex Partial-Correlation Diagnostic\n")
   cat("----------------------------------------\n")
   cat("Matrices averaged:", x$N, "\n")
-  cat("Variables        :", x$p, "\n\n")
+  cat("Variables        :", x$p, "\n")
+  uniform <- isTRUE(all.equal(x$weights, rep(1 / x$N, x$N)))
+  if (uniform) {
+    cat("Weights          : uniform\n")
+  } else {
+    cat("Weights          :", paste(round(x$weights, 3), collapse = "  "), "\n")
+  }
+  cat("\n")
 
   p_pr <- round(x$p_bar, digits)
   s_pr <- round(x$s_bar, digits)

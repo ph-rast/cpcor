@@ -4,7 +4,7 @@
 \alias{cpc}
 \title{Complex partial-correlation diagnostic for determinant swelling}
 \usage{
-cpc(matrices, order = NULL, var_names = NULL)
+cpc(matrices, order = NULL, var_names = NULL, weights = NULL)
 }
 \arguments{
 \item{matrices}{A list of symmetric positive-definite correlation matrices
@@ -16,6 +16,10 @@ Defaults to \code{seq_len(p)}.}
 
 \item{var_names}{Character vector of variable labels. Inferred from matrix
 dimnames when available.}
+
+\item{weights}{Optional numeric vector of length \eqn{N}. Non-negative
+model or posterior weights (e.g. BMA weights). Normalised to sum to one
+internally. Defaults to uniform weights (\eqn{1/N} each).}
 }
 \value{
 An object of class \code{"cpc"} with components:
@@ -28,11 +32,12 @@ component). Values lie in \eqn{[0, 1]}; values near 1 indicate
 near-zero source partial correlations.}
 \item{\code{D_cpc}}{Scalar CPC determinant diagnostic.}
 \item{\code{det_avg}}{Determinant of the Euclidean average matrix.}
-\item{\code{R_avg}}{Euclidean (entrywise) average of the input matrices.}
+\item{\code{R_avg}}{Euclidean (entrywise) weighted average of the input matrices.}
 \item{\code{N}}{Number of matrices.}
 \item{\code{p}}{Number of variables.}
 \item{\code{order}}{Variable ordering used.}
 \item{\code{var_names}}{Variable labels.}
+\item{\code{weights}}{Normalised weight vector of length \eqn{N}.}
 }
 }
 \description{
@@ -85,6 +90,11 @@ R_neg <- matrix(c(
   dimnames = list(paste0("V", 1:4), paste0("V", 1:4)))
 d <- cpc(list(R_pos, R_neg))
 summary(d)  # V2--V3 flagged as sign-heterogeneous
+
+# BMA example: three matrices with unequal model weights
+R3 <- diag(4)
+d_bma <- cpc(list(R_pos, R_neg, R3), weights = c(0.6, 0.3, 0.1))
+print(d_bma)
 
 # Works with a 3-D array (e.g. MCMC posterior draws)
 # arr <- array(c(R_pos, R_neg), dim = c(4, 4, 2))

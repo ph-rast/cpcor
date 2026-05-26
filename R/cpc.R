@@ -62,6 +62,9 @@ cpc_embed <- function(R, order = seq_len(nrow(R))) {
 #'   Defaults to `seq_len(p)`.
 #' @param var_names Character vector of variable labels. Inferred from matrix
 #'   dimnames when available.
+#' @param weights Optional numeric vector of length \eqn{N}. Non-negative
+#'   model or posterior weights (e.g. BMA weights). Normalised to sum to one
+#'   internally. Defaults to uniform weights (\eqn{1/N} each).
 #'
 #' @return An object of class `"cpc"` with components:
 #' \describe{
@@ -73,11 +76,12 @@ cpc_embed <- function(R, order = seq_len(nrow(R))) {
 #'     near-zero source partial correlations.}
 #'   \item{`D_cpc`}{Scalar CPC determinant diagnostic.}
 #'   \item{`det_avg`}{Determinant of the Euclidean average matrix.}
-#'   \item{`R_avg`}{Euclidean (entrywise) average of the input matrices.}
+#'   \item{`R_avg`}{Euclidean (entrywise) weighted average of the input matrices.}
 #'   \item{`N`}{Number of matrices.}
 #'   \item{`p`}{Number of variables.}
 #'   \item{`order`}{Variable ordering used.}
 #'   \item{`var_names`}{Variable labels.}
+#'   \item{`weights`}{Normalised weight vector of length \eqn{N}.}
 #' }
 #'
 #' @seealso [seq_pcor()], [cpc_embed()], [plot.cpc()], [summary.cpc()]
@@ -114,12 +118,17 @@ cpc_embed <- function(R, order = seq_len(nrow(R))) {
 #' d <- cpc(list(R_pos, R_neg))
 #' summary(d)  # V2--V3 flagged as sign-heterogeneous
 #'
+#' # BMA example: three matrices with unequal model weights
+#' R3 <- diag(4)
+#' d_bma <- cpc(list(R_pos, R_neg, R3), weights = c(0.6, 0.3, 0.1))
+#' print(d_bma)
+#'
 #' # Works with a 3-D array (e.g. MCMC posterior draws)
 #' # arr <- array(c(R_pos, R_neg), dim = c(4, 4, 2))
 #' # cpc(arr)
 #'
 #' @export
-cpc <- function(matrices, order = NULL, var_names = NULL) {
+cpc <- function(matrices, order = NULL, var_names = NULL, weights = NULL) {
   ## normalise input ──────────────────────────────────────────────────────────
   if (is.matrix(matrices)) {
     matrices <- list(matrices)
@@ -137,15 +146,29 @@ cpc <- function(matrices, order = NULL, var_names = NULL) {
   if (is.null(var_names)) var_names <- rownames(matrices[[1L]])
   if (is.null(var_names)) var_names <- as.character(seq_len(p))
 
+  ## validate and normalise weights ───────────────────────────────────────────
+  if (is.null(weights)) {
+    weights <- rep(1 / N, N)
+  } else {
+    if (length(weights) != N)
+      stop("'weights' must have the same length as the number of matrices (",
+           N, ").")
+    if (any(weights < 0))
+      stop("'weights' must be non-negative.")
+    if (sum(weights) == 0)
+      stop("'weights' must not all be zero.")
+    weights <- weights / sum(weights)
+  }
+
   ## sequential partial correlations for every matrix ─────────────────────────
   pcor_list <- lapply(matrices, seq_pcor, order = order)
 
-  ## real component: mean signed partial correlation ──────────────────────────
-  p_bar <- Reduce("+", pcor_list) / N
+  ## real component: weighted mean signed partial correlation ─────────────────
+  p_bar <- Reduce("+", Map(function(w, pc) w * pc, weights, pcor_list))
 
-  ## imaginary component: mean local-volume ───────────────────────────────────
+  ## imaginary component: weighted mean local-volume ──────────────────────────
   s_list <- lapply(pcor_list, function(pc) sqrt(pmax(1 - pc^2, 0)))
-  s_bar  <- Reduce("+", s_list) / N
+  s_bar  <- Reduce("+", Map(function(w, s) w * s, weights, s_list))
 
   ## D_CPC ────────────────────────────────────────────────────────────────────
   D_cpc <- 1
@@ -153,8 +176,8 @@ cpc <- function(matrices, order = NULL, var_names = NULL) {
     for (j in seq_len(k - 1L))
       D_cpc <- D_cpc * s_bar[j, k]^2
 
-  ## Euclidean average and its determinant ────────────────────────────────────
-  R_avg   <- Reduce("+", matrices) / N
+  ## weighted Euclidean average and its determinant ───────────────────────────
+  R_avg   <- Reduce("+", Map(function(w, R) w * R, weights, matrices))
   det_avg <- det(R_avg)
 
   rownames(p_bar) <- colnames(p_bar) <- var_names
@@ -163,7 +186,8 @@ cpc <- function(matrices, order = NULL, var_names = NULL) {
   structure(
     list(p_bar = p_bar, s_bar = s_bar, D_cpc = D_cpc,
          det_avg = det_avg, R_avg = R_avg,
-         N = N, p = p, order = order, var_names = var_names),
+         N = N, p = p, order = order, var_names = var_names,
+         weights = weights),
     class = "cpc"
   )
 }
