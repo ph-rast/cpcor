@@ -288,10 +288,26 @@ flagged. Every Re component is positive and every Im component is near 1,
 meaning the PTSD symptom partial correlations are consistent in sign across
 all four studies. The swelling arises from **magnitude heterogeneity**: the
 source networks differ in how strong their partial correlations are, not in
-their direction. This is the complementary case to the synthetic examples
-above: the CPC diagnostic correctly identifies that the non-unity swelling
-ratio here reflects cross-study variability in effect size, not sign
-cancellation.
+their direction.
+
+For an analyst this result has a clear practical implication: the averaged
+network underrepresents the dependencies that were present in each source
+study. The average is not wrong about direction — all edges point the same
+way — but it is too weak. Reporting the swelling ratio alongside the averaged
+network quantifies by how much. If the ratio is large enough to matter
+substantively, the right response is to examine the spread of partial
+correlations across studies directly (e.g., by inspecting individual networks
+or reporting per-study effect sizes) rather than relying on the average alone.
+
+The situation is more serious when edges are flagged — that is, when
+$|\bar{\rho}| \approx 0$ and $\bar{s} \ll 1$. Here the average is not merely
+attenuated; it is actively misleading. A near-zero average edge looks like an
+absent edge, yet the low Im value reveals that the source studies each
+contained nontrivial dependence at that location. In this case the analyst
+should return to the original studies: the flagged edge carried real structure
+in each source, and understanding why the sign differed across studies —
+different populations, measurement conditions, or model specifications — is
+more informative than any single averaged network could be.
 
 ---
 
