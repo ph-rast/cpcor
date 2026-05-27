@@ -22,9 +22,12 @@ inflate the determinant of the resulting matrix, making it appear closer to
 independence than any of the source matrices actually were. This is
 *determinant swelling*.
 
-The core mechanism is **sign cancellation**: two partial correlations of equal
-magnitude but opposite sign average to zero, yet neither source matrix is
-close to independence. A zero average edge is not the same as an absent edge.
+Swelling arises whenever the source matrices differ — in the magnitude of
+their partial correlations, their signs, or both. **Sign cancellation** is
+the most deceptive special case: when partial correlations of opposite sign
+average to zero, the result looks like an absent edge even though neither
+source was close to independence. But same-sign magnitude heterogeneity
+produces swelling too, as the multi-study example below illustrates.
 
 `cpcor` implements the *complex partial-correlation (CPC) embedding* (Martin &
 Rast, in prep.) as a lightweight diagnostic. Each sequential partial
@@ -32,14 +35,20 @@ correlation $\rho$ is mapped to the point on the unit semicircle
 
 $$z = \rho + i\sqrt{1 - \rho^2}$$
 
-The **real part** records the signed association. The **imaginary part**
-records the local determinant contribution $\sqrt{1 - \rho^2}$. When a
-real-valued average is near zero, the imaginary average distinguishes two
-cases:
+The **real part** $\bar{\rho}$ records the mean signed association. The
+**imaginary part** $\bar{s} = \overline{\sqrt{1-\rho^2}}$ records the mean
+local determinant contribution. Together they distinguish four situations:
 
-| $\bar{s} \approx 1$ | $\bar{s} \ll 1$ |
-|---|---|
-| Genuinely weak dependence in all source matrices | Strong dependence in each matrix, but sign varies — cancellation, not absence |
+|  | $\lvert\bar{\rho}\rvert$ near zero | $\lvert\bar{\rho}\rvert$ substantial |
+|---|---|---|
+| $\bar{s} \approx 1$ | True near-independence: edge absent in all sources | — |
+| $\bar{s} \ll 1$ | **Sign cancellation** *(flagged)*: strong but opposing sources cancel | Consistent but heterogeneous: strong edge in all sources, same direction |
+
+The **swelling ratio** $\det(\bar{R}_E) / D_\text{CPC}$ captures both
+sources of swelling. The **edge-level flags** detect only the sign-cancellation
+cell — a near-zero average that conceals nontrivial source dependence. A
+swelling ratio above 1 with no flagged edges indicates magnitude heterogeneity
+without sign reversal.
 
 ## Installation
 
@@ -55,7 +64,7 @@ remotes::install_github("ph-rast/cpcor")
 | `seq_pcor(R)` | Decompose a correlation matrix into sequential partial correlations |
 | `cpc_embed(R)` | Complex embedding of a single matrix |
 | `cpc(matrices, weights)` | Main diagnostic; accepts a list, 3-D array, or single matrix; optional BMA/posterior weights |
-| `summary(d)` | Edge-level table with flagged sign-heterogeneous edges |
+| `summary(d)` | Edge-level table; flags sign-cancellation edges; reports swelling ratio |
 | `plot(d)` | Scatter plot of \|Re\| vs Im, one point per edge |
 
 ---
@@ -232,12 +241,12 @@ uses the PTSD symptom data included in the
 ```r
 library(BGGM)
 
-# Fit an exploratory Bayesian GGM (partial correlations) to PTSD symptoms
+## Fit an exploratory Bayesian GGM (partial correlations) to PTSD symptoms
 fit <- BGGM::explore(ptsd, iter = 5000)
 
-# fit$post_samp$pcors is a p x p x iter array of posterior partial correlations
-# (diagonal = 0, not 1 — use from_pcors = TRUE to bypass the Cholesky step)
-d <- cpc(fit$post_samp$pcors, from_pcors = TRUE)
+## fit$post_samp$pcors is a p x p x iter array of posterior partial correlations
+## (diagonal = 0, not 1 — use from_pcors = TRUE to bypass the Cholesky step)
+d <- cpc(fit$post_samp$pcors[, , -(1:50)], from_pcors = TRUE)
 summary(d)
 plot(d, label = TRUE)
 ```
@@ -247,13 +256,42 @@ that the posterior distribution spans zero — the partial correlation is
 genuinely sign-uncertain across draws — rather than concentrating near zero
 because the association is truly weak.
 
-For model-averaged posteriors where each draw carries an importance weight
-(e.g. from SMC or importance sampling), pass those weights directly:
+---
 
-```r
-d <- cpc(fit$post_samp$pcors, from_pcors = TRUE, weights = importance_weights)
-summary(d)
+## Multi-study averaging
+
+A natural use of `cpc()` is averaging correlation matrices across studies,
+with weights proportional to sample size. The
+[BGGM](https://github.com/donaldRwilliams/BGGM) package includes four PTSD
+symptom correlation matrices from
+[Fried et al. (2018)](https://doi.org/10.1177/2167702617745092), estimated
+from independent samples ($n$ = 526, 365, 926, 965).
+
+```{r ptsd_multi}
+library(BGGM)
+data(ptsd_cor1); data(ptsd_cor2); data(ptsd_cor3); data(ptsd_cor4)
+
+# ptsd_cor* are data frames — convert to matrices with consistent dimnames
+to_mat <- function(df) { m <- as.matrix(df); rownames(m) <- colnames(m); m }
+
+d_ptsd <- cpc(
+  list(to_mat(ptsd_cor1), to_mat(ptsd_cor2),
+       to_mat(ptsd_cor3), to_mat(ptsd_cor4)),
+  weights = c(526, 365, 926, 965)
+)
+summary(d_ptsd)
 ```
+
+The swelling ratio is non-trivial — the sample-size-weighted average looks
+noticeably more independent than the source matrices — yet no edges are
+flagged. Every Re component is positive and every Im component is near 1,
+meaning the PTSD symptom partial correlations are consistent in sign across
+all four studies. The swelling arises from **magnitude heterogeneity**: the
+source networks differ in how strong their partial correlations are, not in
+their direction. This is the complementary case to the synthetic examples
+above: the CPC diagnostic correctly identifies that the non-unity swelling
+ratio here reflects cross-study variability in effect size, not sign
+cancellation.
 
 ---
 

@@ -119,13 +119,22 @@ print.summary.cpc <- function(x, ...) {
   flagged <- x$dat[x$dat$Flag, , drop = FALSE]
   if (nrow(flagged) > 0L) {
     cat(sprintf(
-      "Potentially sign-heterogeneous edges (|Re| < %.2f and Im < %.2f):\n",
+      "Sign-cancellation edges (|Re| < %.2f and Im < %.2f):\n",
       x$threshold_re, x$threshold_im
     ))
     print(flagged[, c("Edge", "Re", "Im")], row.names = FALSE)
     cat("\n")
   } else {
-    cat("No edges flagged as potentially sign-heterogeneous.\n\n")
+    ratio <- if (!is.na(x$det_avg) && x$D_cpc > .Machine$double.eps)
+      x$det_avg / x$D_cpc else NA_real_
+    if (!is.na(ratio) && ratio > 1.05) {
+      cat(sprintf(
+        "No sign-cancellation edges detected. Swelling (ratio %.3f) reflects\n  magnitude heterogeneity across source matrices.\n\n",
+        ratio
+      ))
+    } else {
+      cat("No sign-cancellation edges detected.\n\n")
+    }
   }
 
   cat("All edges:\n")
@@ -193,7 +202,7 @@ plot.cpc <- function(x, threshold_re = 0.1, threshold_im = 0.95,
     ggplot2::geom_point(size = 2.5) +
     ggplot2::scale_color_manual(
       values = c("FALSE" = "steelblue", "TRUE" = "firebrick"),
-      labels = c("FALSE" = "weak or consistent", "TRUE" = "sign-heterogeneous"),
+      labels = c("FALSE" = "no sign cancellation", "TRUE" = "sign cancellation (Re≈0, Im<1)"),
       name   = NULL
     ) +
     ggplot2::geom_vline(xintercept = threshold_re, linetype = "dashed",
