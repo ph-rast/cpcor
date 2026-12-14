@@ -151,73 +151,79 @@ cpc_embed <- function(R, order = seq_len(nrow(R))) {
 #' @export
 cpc <- function(matrices, order = NULL, var_names = NULL, weights = NULL,
                 from_pcors = FALSE) {
-  ## normalise input ──────────────────────────────────────────────────────────
-  if (is.matrix(matrices)) {
-    matrices <- list(matrices)
-  } else if (is.array(matrices) && length(dim(matrices)) == 3L) {
-    N_in     <- dim(matrices)[3L]
-    matrices <- lapply(seq_len(N_in), function(i) matrices[, , i])
-  }
-  if (!is.list(matrices) || length(matrices) < 1L)
-    stop("'matrices' must be a matrix, a p x p x N array, or a non-empty list.")
+    ## normalise input ──────────────────────────────────────────────────────────
+    if (is.matrix(matrices)) {
+        matrices <- list(matrices)
+    } else if (is.array(matrices) && length(dim(matrices)) == 3L) {
+        N_in     <- dim(matrices)[3L]
+        matrices <- lapply(seq_len(N_in), function(i) matrices[, , i])
+    }
+    if (!is.list(matrices) || length(matrices) < 1L)
+        stop("'matrices' must be a matrix, a p x p x N array, or a non-empty list.")
 
-  p <- nrow(matrices[[1L]])
-  N <- length(matrices)
+    p <- nrow(matrices[[1L]])
+    N <- length(matrices)
 
-  if (is.null(order))     order     <- seq_len(p)
-  if (is.null(var_names)) var_names <- rownames(matrices[[1L]])
-  if (is.null(var_names)) var_names <- as.character(seq_len(p))
+    if (is.null(order))     order     <- seq_len(p)
+    if (is.null(var_names)) var_names <- rownames(matrices[[1L]])
+    if (is.null(var_names)) var_names <- as.character(seq_len(p))
 
-  ## validate and normalise weights ───────────────────────────────────────────
-  if (is.null(weights)) {
-    weights <- rep(1 / N, N)
-  } else {
-    if (length(weights) != N)
-      stop("'weights' must have the same length as the number of matrices (",
-           N, ").")
-    if (any(weights < 0))
-      stop("'weights' must be non-negative.")
-    if (sum(weights) == 0)
-      stop("'weights' must not all be zero.")
-    weights <- weights / sum(weights)
-  }
+    ## validate and normalise weights ───────────────────────────────────────────
+    if (is.null(weights)) {
+        weights <- rep(1 / N, N)
+    } else {
+        if (length(weights) != N)
+            stop("'weights' must have the same length as the number of matrices (",
+                 N, ").")
+        if (any(weights < 0))
+            stop("'weights' must be non-negative.")
+        if (sum(weights) == 0)
+            stop("'weights' must not all be zero.")
+        weights <- weights / sum(weights)
+    }
 
-  ## get partial correlations for each matrix ─────────────────────────────────
-  if (from_pcors) {
-    pcor_list <- matrices
-  } else {
-    if (any(abs(diag(matrices[[1L]]) - 1) > 1e-6))
-      stop("Matrix 1 does not appear to be a correlation matrix (diagonal != 1).\n",
-           "For GGM partial correlation arrays (e.g. BGGM's fit$post_samp$pcors), ",
-           "set 'from_pcors = TRUE'.")
-    pcor_list <- lapply(matrices, seq_pcor, order = order)
-  }
+    ## get partial correlations for each matrix ─────────────────────────────────
+    if (from_pcors) {
+        pcor_list <- matrices
+    } else {
+        if (any(abs(diag(matrices[[1L]]) - 1) > 1e-6))
+            stop("Matrix 1 does not appear to be a correlation matrix (diagonal != 1).\n",
+                 "For GGM partial correlation arrays (e.g. BGGM's fit$post_samp$pcors), ",
+                 "set 'from_pcors = TRUE'.")
+        pcor_list <- lapply(matrices, seq_pcor, order = order)
+    }
 
-  ## real component: weighted mean signed partial correlation ─────────────────
-  p_bar <- Reduce("+", Map(function(w, pc) w * pc, weights, pcor_list))
+    ## real component: weighted mean signed partial correlation ─────────────────
+    p_bar <- Reduce("+", Map(function(w, pc) w * pc, weights, pcor_list))
 
-  ## imaginary component: weighted mean local-volume ──────────────────────────
-  s_list <- lapply(pcor_list, function(pc) sqrt(pmax(1 - pc^2, 0)))
-  s_bar  <- Reduce("+", Map(function(w, s) w * s, weights, s_list))
+    ## imaginary component: weighted mean local-volume ──────────────────────────
+    s_list <- lapply(pcor_list, function(pc) sqrt(pmax(1 - pc^2, 0)))
+    s_bar  <- Reduce("+", Map(function(w, s) w * s, weights, s_list))
 
-  ## D_CPC ────────────────────────────────────────────────────────────────────
-  D_cpc <- 1
-  for (k in 2:p)
-    for (j in seq_len(k - 1L))
-      D_cpc <- D_cpc * s_bar[j, k]^2
+    ## Local CPC discrepancy
+    s_expected <- sqrt(pmax(1 - p_bar^2, 0))
+    delta <- pmax(s_expected - s_bar, 0)
+    diag(delta) <- 0
+    
+    ## D_CPC ────────────────────────────────────────────────────────────────────
+    D_cpc <- 1
+    for (k in 2:p)
+        for (j in seq_len(k - 1L))
+            D_cpc <- D_cpc * s_bar[j, k]^2
 
-  ## weighted Euclidean average and its determinant ───────────────────────────
-  R_avg   <- Reduce("+", Map(function(w, R) w * R, weights, matrices))
-  det_avg <- if (from_pcors) NA_real_ else det(R_avg)
+    ## weighted Euclidean average and its determinant ───────────────────────────
+    R_avg   <- Reduce("+", Map(function(w, R) w * R, weights, matrices))
+    det_avg <- if (from_pcors) NA_real_ else det(R_avg)
 
-  rownames(p_bar) <- colnames(p_bar) <- var_names
-  rownames(s_bar) <- colnames(s_bar) <- var_names
+    rownames(p_bar) <- colnames(p_bar) <- var_names
+    rownames(s_bar) <- colnames(s_bar) <- var_names
+    rownames(delta) <- colnames(delta) <- var_names
 
-  structure(
-    list(p_bar = p_bar, s_bar = s_bar, D_cpc = D_cpc,
-         det_avg = det_avg, R_avg = R_avg,
-         N = N, p = p, order = order, var_names = var_names,
-         weights = weights, from_pcors = from_pcors),
-    class = "cpc"
-  )
+    structure(
+        list(p_bar = p_bar, s_bar = s_bar, D_cpc = D_cpc, delta = delta,
+             det_avg = det_avg, R_avg = R_avg,
+             N = N, p = p, order = order, var_names = var_names,
+             weights = weights, from_pcors = from_pcors),
+        class = "cpc"
+    )
 }
