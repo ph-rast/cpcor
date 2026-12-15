@@ -248,7 +248,7 @@ fit <- BGGM::explore(ptsd, iter = 5000)
 ## (diagonal = 0, not 1 — use from_pcors = TRUE to bypass the Cholesky step)
 d <- cpc(fit$post_samp$pcors[, , -(1:50)], from_pcors = TRUE)
 summary(d)
-plot(d, label = TRUE)
+plot(d, label = FALSE)
 ```
 
 A near-zero posterior mean edge (Re $\approx$ 0) with Im $\ll$ 1 indicates
@@ -279,7 +279,7 @@ d_ptsd <- cpc(
        to_mat(ptsd_cor3), to_mat(ptsd_cor4)),
   weights = c(526, 365, 926, 965)
 )
-summary(d_ptsd)
+summary(d_ptsd, print_all_edges = F)
 ```
 
 The swelling ratio is non-trivial — the sample-size-weighted average looks

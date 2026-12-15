@@ -9,6 +9,7 @@
   threshold_re = 0.1,
   threshold_im = 0.95,
   threshold_delta = 0.05,
+  print_all_edges = FALSE,
   ...
 )
 }
@@ -26,6 +27,19 @@ corresponds to source partial correlations averaging at least
 conventional starting points; appropriate values depend on the scale of
 partial correlations in the application.}
 
+\item{threshold_delta}{Numeric. Edges with a local CPC discrepancy
+\eqn{\Delta_{jk}} exceeding this value are flagged (default 0.05),
+regardless of whether the source partial correlations differ in
+magnitude, direction, or both. The default serves as a descriptive
+benchmark rather than a formal statistical decision criterion and
+can be adjusted according to the substantive context.}
+
+\item{print_all_edges}{Logical. If \code{FALSE} (default), the full
+edge table is printed only for matrices with at most 10 variables.
+Edges satisfying either the local CPC discrepancy criterion
+or the near-zero association criterion are always printed.
+Set to \code{TRUE} to print all edges regardless of matrix dimension.}
+
 \item{...}{Currently ignored.}
 }
 \value{
@@ -34,6 +48,6 @@ An object of class \code{"summary.cpc"}.
 \description{
 Produces an edge-level table of real and imaginary components, and flags
 edges where the real component is near zero but the imaginary component
-indicates nontrivial local dependence — the signature of sign-heterogeneous
+indicates nontrivial local dependence, the signature of sign-heterogeneous
 cancellation.
 }

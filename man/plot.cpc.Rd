@@ -16,12 +16,20 @@
 \arguments{
 \item{x}{An object of class \code{"cpc"}.}
 
-\item{threshold_re}{Numeric. Vertical dashed line position (default 0.1).}
+\item{threshold_re}{Numeric. Threshold for the absolute mean real
+component (default 0.10). Currently unused by the plot method.}
 
-\item{threshold_im}{Numeric. Horizontal dashed line position (default 0.95).}
+\item{threshold_im}{Numeric. Threshold for the mean imaginary
+component (default 0.95). Currently unused by the plot method.}
 
-\item{label}{Logical. Label points with edge names. If the \code{ggrepel}
-package is installed, labels are non-overlapping (default \code{FALSE}).}
+\item{threshold_delta}{Numeric. Threshold for the local CPC discrepancy
+\eqn{\Delta_{jk}} (default 0.05). Coordinates exceeding this threshold
+are highlighted. The dashed curve represents the threshold as a
+vertical displacement from the unit semicircle.}
+
+\item{label}{Logical. Whether to label points with their corresponding
+edge names (default \code{FALSE}). If the \code{ggrepel} package is installed,
+label overlap is minimized automatically.}
 
 \item{...}{Currently ignored.}
 }
@@ -33,14 +41,14 @@ Scatter plot of absolute mean signed partial correlation \eqn{|\bar{\rho}|}
 (x-axis) against mean local-volume component \eqn{\bar{s}} (y-axis), one
 point per edge. The dashed lines divide the plot into four regions:
 \itemize{
-\item \strong{Upper right}: large signed association, large local volume — strong,
+\item \strong{Upper right}: large signed association, large local volume -- strong,
 consistent edges.
-\item \strong{Upper left}: near-zero average, local volume near 1 — genuinely weak
+\item \strong{Upper left}: near-zero average, local volume near 1 -- genuinely weak
 edges.
 \item \strong{Lower left} (flagged in red): near-zero average but local volume well
-below 1 — sign-heterogeneous edges whose dependence has been cancelled
+below 1 -- sign-heterogeneous edges whose dependence has been cancelled
 by averaging.
-\item \strong{Lower right}: large signed association but lower local volume — strong
+\item \strong{Lower right}: large signed association but lower local volume -- strong
 edges with some sign variation.
 }
 }

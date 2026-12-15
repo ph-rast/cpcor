@@ -56,7 +56,7 @@ print.cpc <- function(x, digits = 3L, ...) {
 #' @description
 #' Produces an edge-level table of real and imaginary components, and flags
 #' edges where the real component is near zero but the imaginary component
-#' indicates nontrivial local dependence — the signature of sign-heterogeneous
+#' indicates nontrivial local dependence, the signature of sign-heterogeneous
 #' cancellation.
 #'
 #' @param object An object of class `"cpc"`.
@@ -69,6 +69,17 @@ print.cpc <- function(x, digits = 3L, ...) {
 #'   \eqn{\sqrt{1 - 0.95^2} \approx 0.31} in magnitude). Both defaults are
 #'   conventional starting points; appropriate values depend on the scale of
 #'   partial correlations in the application.
+#' @param threshold_delta Numeric. Edges with a local CPC discrepancy
+#'   \eqn{\Delta_{jk}} exceeding this value are flagged (default 0.05),
+#'   regardless of whether the source partial correlations differ in
+#'   magnitude, direction, or both. The default serves as a descriptive
+#'   benchmark rather than a formal statistical decision criterion and
+#'   can be adjusted according to the substantive context.
+#' @param print_all_edges Logical. If `FALSE` (default), the full
+#'   edge table is printed only for matrices with at most 10 variables.
+#'   Edges satisfying either the local CPC discrepancy criterion
+#'   or the near-zero association criterion are always printed.
+#'   Set to `TRUE` to print all edges regardless of matrix dimension.
 #' @param ... Currently ignored.
 #'
 #' @return An object of class `"summary.cpc"`.
@@ -76,7 +87,8 @@ print.cpc <- function(x, digits = 3L, ...) {
 summary.cpc <- function(object,
                         threshold_re = 0.1,
                         threshold_im = 0.95,
-                        threshold_delta =  0.05, ...) {
+                        threshold_delta =  0.05,
+                        print_all_edges = FALSE, ...) {
   x   <- object
   p   <- x$p
   nms <- x$var_names
@@ -115,7 +127,8 @@ summary.cpc <- function(object,
          threshold_im = threshold_im,
          threshold_delta = threshold_delta,
          N            = x$N,
-         p            = x$p),
+         p            = x$p,
+         print_all_edges = print_all_edges),
     class = "summary.cpc"
   )
 }
@@ -123,55 +136,56 @@ summary.cpc <- function(object,
 
 #' @export
 print.summary.cpc <- function(x, ...) {
-  cat("CPC Diagnostic Summary\n")
-  cat("----------------------\n")
-  cat(sprintf("Matrices averaged : %d\n", x$N))
-  cat(sprintf("D_CPC             : %.4f\n", x$D_cpc))
-  if (!is.na(x$det_avg)) {
-    cat(sprintf("det(avg)          : %.4f\n", x$det_avg))
-    if (x$D_cpc > .Machine$double.eps)
-      cat(sprintf("Swelling ratio    : %.3f\n", x$det_avg / x$D_cpc))
-  }
-  cat("\n")
+    
+    ## Determine whether to print all edges
+    print_edges <- x$p <= 10L || x$print_all_edges
+    
+    cat("CPC Diagnostic Summary\n")
+    cat("----------------------\n")
+    cat(sprintf("Matrices averaged : %d\n", x$N))
 
-  flagged <- x$dat[x$dat$Flag, , drop = FALSE]
-  
-##  if (nrow(flagged) > 0L) {
-##     cat(sprintf(
-##       "Sign-cancellation edges (|Re| < %.2f and Im < %.2f):\n",
-##       x$threshold_re, x$threshold_im
-##     ))
-##     print(flagged[, c("Edge", "Re", "Im")], row.names = FALSE)
-##     cat("\n")
-##   } else {
-##     ratio <- if (!is.na(x$det_avg) && x$D_cpc > .Machine$double.eps)
-##       x$det_avg / x$D_cpc else NA_real_
-##     if (!is.na(ratio) && ratio > 1.05) {
-##       cat(sprintf(
-##           "No sign-cancellation edges detected. Swelling (ratio %.3f) reflects\n
-## magnitude heterogeneity across source matrices.\n\n",
-##         ratio
-##       ))
-##     } else {
-##       cat("No sign-cancellation edges detected.\n\n")
-##     }
-##   }
+    if (!is.na(x$D_cpc)) {
+        cat(sprintf("D_CPC             : %.4f\n", x$D_cpc))
+    }
 
-  if (nrow(flagged) > 0L) {
-      cat(sprintf(
-          "Local CPC discrepancies exceeding %.3f:\n",
-          x$threshold_delta
-      ))
-      print(flagged, digits = 4L, row.names = FALSE)
-  } else {
-      cat("No local CPC discrepancies exceed the threshold.\n")
-  }
-  
-  cat("\nAll edges:\n")
-  print(x$dat, row.names = FALSE)
-  invisible(x)
+    if (!is.na(x$det_avg)) {
+        cat(sprintf("det(avg)          : %.4f\n", x$det_avg))
+        if (!is.na(x$D_cpc) && x$D_cpc > .Machine$double.eps)
+            cat(sprintf("Swelling ratio    : %.3f\n",
+                        x$det_avg / x$D_cpc))
+    }
+    cat("\n")
+
+    ## Always print edges satisfying either diagnostic criterion
+    flagged <- x$dat[x$dat$Flag | x$dat$NearZero, , drop = FALSE]
+
+    if (nrow(flagged) > 0L) {
+        cat(sprintf(
+            "Flagged edges (%d of %d):\n",
+            nrow(flagged), nrow(x$dat)
+        ))
+        cat(sprintf("  Flag     : Delta > %.3f\n",
+                    x$threshold_delta))
+        cat(sprintf("  NearZero : |Re| < %.3f and Im < %.3f\n",
+                    x$threshold_re, x$threshold_im))
+
+        print(flagged, digits = 4L, row.names = FALSE)
+    } else {
+        cat("No edges satisfy either flagging criterion.\n")
+    }
+
+    ## Print all edges for small matrices or upon request
+    if (print_edges) {
+        cat("\nAll edges:\n")
+        print(x$dat, digits = 4L, row.names = FALSE)
+    } else {
+        cat("\nFull edge table suppressed.",
+            "\nUse summary(..., print_all_edges = TRUE)",
+            "to display all edges.\n")
+    }
+
+    invisible(x)
 }
-
 
 #' Plot a CPC diagnostic object
 #'
@@ -180,21 +194,28 @@ print.summary.cpc <- function(x, ...) {
 #' (x-axis) against mean local-volume component \eqn{\bar{s}} (y-axis), one
 #' point per edge. The dashed lines divide the plot into four regions:
 #'
-#' * **Upper right**: large signed association, large local volume — strong,
+#' * **Upper right**: large signed association, large local volume -- strong,
 #'   consistent edges.
-#' * **Upper left**: near-zero average, local volume near 1 — genuinely weak
+#' * **Upper left**: near-zero average, local volume near 1 -- genuinely weak
 #'   edges.
 #' * **Lower left** (flagged in red): near-zero average but local volume well
-#'   below 1 — sign-heterogeneous edges whose dependence has been cancelled
+#'   below 1 -- sign-heterogeneous edges whose dependence has been cancelled
 #'   by averaging.
-#' * **Lower right**: large signed association but lower local volume — strong
+#' * **Lower right**: large signed association but lower local volume -- strong
 #'   edges with some sign variation.
 #'
 #' @param x An object of class `"cpc"`.
-#' @param threshold_re Numeric. Vertical dashed line position (default 0.1).
-#' @param threshold_im Numeric. Horizontal dashed line position (default 0.95).
-#' @param label Logical. Label points with edge names. If the `ggrepel`
-#'   package is installed, labels are non-overlapping (default `FALSE`).
+#' @param threshold_re Numeric. Threshold for the absolute mean real
+#'   component (default 0.10). Currently unused by the plot method.
+#' @param threshold_im Numeric. Threshold for the mean imaginary
+#'   component (default 0.95). Currently unused by the plot method.
+#' @param threshold_delta Numeric. Threshold for the local CPC discrepancy
+#'   \eqn{\Delta_{jk}} (default 0.05). Coordinates exceeding this threshold
+#'   are highlighted. The dashed curve represents the threshold as a
+#'   vertical displacement from the unit semicircle.
+#' @param label Logical. Whether to label points with their corresponding
+#'   edge names (default `FALSE`). If the `ggrepel` package is installed,
+#'   label overlap is minimized automatically.
 #' @param ... Currently ignored.
 #'
 #' @return A `ggplot` object.
@@ -255,21 +276,23 @@ plot.cpc <- function(x,
         ggplot2::geom_point(size = 2.5) +
         ggplot2::scale_color_manual(
             values = c("FALSE" = "steelblue", "TRUE" = "firebrick"),
-            labels = c("FALSE" = "no sign cancellation", "TRUE" = "sign cancellation(Re≈0, Im<1)"),
-                     name   = NULL
-                 ) +
+            labels = c(
+                "FALSE" = "At or below discrepancy threshold",
+                "TRUE" = "Above discrepancy threshold"),
+            name   = NULL
+            ) +
    #     ggplot2::geom_vline(xintercept = threshold_re, linetype = "dashed",
    #                         color = "grey50") +
    #     ggplot2::geom_hline(yintercept = threshold_im, linetype = "dashed",
                                         #                         color = "grey50") +
        ggplot2::geom_line(
                     data = curve,
-                    ggplot2::aes(x = abs_re, y = im),
+                    ggplot2::aes(x = .data$abs_re, y = .data$im),
                     inherit.aes = FALSE
                 ) +
        ggplot2::geom_line(
                     data = cutoff_curve,
-                    ggplot2::aes(x = abs_re, y = cutoff),
+                    ggplot2::aes(x = .data$abs_re, y = .data$cutoff),
                     inherit.aes = FALSE,
                     linetype = "dashed",
                     colour = "grey50"

@@ -50,7 +50,7 @@ cpc_embed <- function(R, order = seq_len(nrow(R))) {
 #' * \eqn{\bar{s}_{jk} \approx 1}: the partial correlation was genuinely
 #'   small in all source matrices (true near-independence).
 #' * \eqn{\bar{s}_{jk} \ll 1}: the partial correlation had nontrivial
-#'   magnitude in each source matrix but varied in sign — the zero average
+#'   magnitude in each source matrix but varied in sign -- the zero average
 #'   reflects cancellation, not absence of dependence.
 #'
 #' The companion scalar \eqn{D_\mathrm{CPC}} summarises this across all
@@ -71,8 +71,8 @@ cpc_embed <- function(R, order = seq_len(nrow(R))) {
 #'   model or posterior weights (e.g. BMA weights). Normalised to sum to one
 #'   internally. Defaults to uniform weights (\eqn{1/N} each).
 #' @param from_pcors Logical. If `TRUE`, each input matrix is treated as a
-#'   GGM partial correlation matrix — as returned, for example, by
-#'   `fit$post_samp$pcors` in \pkg{BGGM} — rather than a correlation matrix.
+#'   GGM partial correlation matrix -- as returned, for example, by
+#'   `fit$post_samp$pcors` in \pkg{BGGM} -- rather than a correlation matrix.
 #'   In this mode the off-diagonal entries are embedded directly as
 #'   \eqn{z_{ij} = \rho_{ij|\text{rest}} + i\sqrt{1-\rho_{ij|\text{rest}}^2}},
 #'   bypassing the sequential (Cholesky) decomposition. The diagnostic
@@ -152,7 +152,7 @@ cpc_embed <- function(R, order = seq_len(nrow(R))) {
 #' @export
 cpc <- function(matrices, order = NULL, var_names = NULL, weights = NULL,
                 from_pcors = FALSE) {
-    ## normalise input ──────────────────────────────────────────────────────────
+    ## normalise input
     if (is.matrix(matrices)) {
         matrices <- list(matrices)
     } else if (is.array(matrices) && length(dim(matrices)) == 3L) {
@@ -169,7 +169,7 @@ cpc <- function(matrices, order = NULL, var_names = NULL, weights = NULL,
     if (is.null(var_names)) var_names <- rownames(matrices[[1L]])
     if (is.null(var_names)) var_names <- as.character(seq_len(p))
 
-    ## validate and normalise weights ───────────────────────────────────────────
+    ## validate and normalise weights
     if (is.null(weights)) {
         weights <- rep(1 / N, N)
     } else {
@@ -183,7 +183,7 @@ cpc <- function(matrices, order = NULL, var_names = NULL, weights = NULL,
         weights <- weights / sum(weights)
     }
 
-    ## get partial correlations for each matrix ─────────────────────────────────
+    ## get partial correlations for each matrix
     if (from_pcors) {
         pcor_list <- matrices
     } else {
@@ -194,10 +194,10 @@ cpc <- function(matrices, order = NULL, var_names = NULL, weights = NULL,
         pcor_list <- lapply(matrices, seq_pcor, order = order)
     }
 
-    ## real component: weighted mean signed partial correlation ─────────────────
+    ## real component: weighted mean signed partial correlation
     p_bar <- Reduce("+", Map(function(w, pc) w * pc, weights, pcor_list))
 
-    ## imaginary component: weighted mean local-volume ──────────────────────────
+    ## imaginary component: weighted mean local-volume
     s_list <- lapply(pcor_list, function(pc) sqrt(pmax(1 - pc^2, 0)))
     s_bar  <- Reduce("+", Map(function(w, s) w * s, weights, s_list))
 
@@ -213,7 +213,7 @@ cpc <- function(matrices, order = NULL, var_names = NULL, weights = NULL,
                  prod(s_bar[upper.tri(s_bar)]^2)
              }
     
-    ## weighted Euclidean average and its determinant ───────────────────────────
+    ## weighted Euclidean average and its determinant
     R_avg   <- Reduce("+", Map(function(w, R) w * R, weights, matrices))
     det_avg <- if (from_pcors) NA_real_ else det(R_avg)
 

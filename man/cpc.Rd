@@ -28,8 +28,8 @@ model or posterior weights (e.g. BMA weights). Normalised to sum to one
 internally. Defaults to uniform weights (\eqn{1/N} each).}
 
 \item{from_pcors}{Logical. If \code{TRUE}, each input matrix is treated as a
-GGM partial correlation matrix — as returned, for example, by
-\code{fit$post_samp$pcors} in \pkg{BGGM} — rather than a correlation matrix.
+GGM partial correlation matrix -- as returned, for example, by
+\code{fit$post_samp$pcors} in \pkg{BGGM} -- rather than a correlation matrix.
 In this mode the off-diagonal entries are embedded directly as
 \eqn{z_{ij} = \rho_{ij|\text{rest}} + i\sqrt{1-\rho_{ij|\text{rest}}^2}},
 bypassing the sequential (Cholesky) decomposition. The diagnostic
@@ -83,7 +83,7 @@ component distinguishes two cases:
 \item \eqn{\bar{s}_{jk} \approx 1}: the partial correlation was genuinely
 small in all source matrices (true near-independence).
 \item \eqn{\bar{s}_{jk} \ll 1}: the partial correlation had nontrivial
-magnitude in each source matrix but varied in sign — the zero average
+magnitude in each source matrix but varied in sign -- the zero average
 reflects cancellation, not absence of dependence.
 }
 
