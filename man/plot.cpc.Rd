@@ -37,18 +37,36 @@ label overlap is minimized automatically.}
 A \code{ggplot} object.
 }
 \description{
-Scatter plot of absolute mean signed partial correlation \eqn{|\bar{\rho}|}
-(x-axis) against mean local-volume component \eqn{\bar{s}} (y-axis), one
-point per edge. The dashed lines divide the plot into four regions:
+Scatter plot of the absolute mean signed partial correlation
+\eqn{|\bar{\rho}_{jk}|} (x-axis) against the mean local-volume
+component \eqn{\bar{s}_{jk}} (y-axis), with one point per
+partial-correlation coordinate.
+
+The solid curve represents the unit-circle reference,
+\eqn{\sqrt{1-\bar{\rho}_{jk}^2}}. The vertical distance
+between a point and this curve corresponds to the local
+CPC discrepancy
+\eqn{\Delta_{jk} = \sqrt{1-\bar{\rho}_{jk}^2}-\bar{s}_{jk}}.
+
+The dashed curve represents the user-defined discrepancy
+threshold.
 \itemize{
-\item \strong{Upper right}: large signed association, large local volume -- strong,
-consistent edges.
-\item \strong{Upper left}: near-zero average, local volume near 1 -- genuinely weak
-edges.
-\item \strong{Lower left} (flagged in red): near-zero average but local volume well
-below 1 -- sign-heterogeneous edges whose dependence has been cancelled
-by averaging.
-\item \strong{Lower right}: large signed association but lower local volume -- strong
-edges with some sign variation.
+\item \strong{Blue points}: local CPC discrepancies at or below
+the threshold.
+\item \strong{Red points}: local CPC discrepancies exceeding
+the threshold.
 }
+
+Points on the solid reference curve indicate identical
+partial correlations across all positively weighted source
+matrices, up to numerical precision. Departures from the
+reference curve indicate heterogeneity in the source
+partial correlations, regardless of whether they differ
+in magnitude, direction, or both.
+
+Red points do not necessarily indicate sign cancellation.
+Of particular interest are points near the left boundary
+of the plot that fall substantially below the reference
+curve, where a near-zero average association may conceal
+nontrivial dependence in the source matrices.
 }
