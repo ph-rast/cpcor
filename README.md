@@ -559,5 +559,4 @@ use fully conditioned partial-correlation inputs with
 ## Reference
 
 Martin, S. R. & Rast, P. (in prep.). *When zero correlation is not
-independence: A complex-geometric view of determinant swelling.* Target
-journal: *Psychometrika.*
+independence: A complex-geometric view of determinant swelling.*
