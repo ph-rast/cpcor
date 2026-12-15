@@ -4,7 +4,13 @@
 \alias{summary.cpc}
 \title{Summarise a CPC diagnostic object}
 \usage{
-\method{summary}{cpc}(object, threshold_re = 0.1, threshold_im = 0.95, ...)
+\method{summary}{cpc}(
+  object,
+  threshold_re = 0.1,
+  threshold_im = 0.95,
+  threshold_delta = 0.05,
+  ...
+)
 }
 \arguments{
 \item{object}{An object of class \code{"cpc"}.}

@@ -49,7 +49,8 @@ is zero.}
 \item{\code{s_bar}}{Matrix of mean local-volume components (imaginary
 component). Values lie in \eqn{[0, 1]}; values near 1 indicate
 near-zero source partial correlations.}
-\item{\code{D_cpc}}{Scalar CPC determinant diagnostic.}
+\item{\code{D_cpc}}{Scalar CPC determinant diagnostic
+(\code{from_pcors = FALSE} only; \code{NA} otherwise).}
 \item{\code{det_avg}}{Determinant of the Euclidean average matrix
 (\code{from_pcors = FALSE} only; \code{NA} otherwise).}
 \item{\code{R_avg}}{Euclidean (entrywise) weighted average of the input matrices.}

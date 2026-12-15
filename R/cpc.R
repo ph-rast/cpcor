@@ -91,7 +91,8 @@ cpc_embed <- function(R, order = seq_len(nrow(R))) {
 #'   \item{`s_bar`}{Matrix of mean local-volume components (imaginary
 #'     component). Values lie in \eqn{[0, 1]}; values near 1 indicate
 #'     near-zero source partial correlations.}
-#'   \item{`D_cpc`}{Scalar CPC determinant diagnostic.}
+#'   \item{`D_cpc`}{Scalar CPC determinant diagnostic
+#'     (`from_pcors = FALSE` only; `NA` otherwise).}
 #'   \item{`det_avg`}{Determinant of the Euclidean average matrix
 #'     (`from_pcors = FALSE` only; `NA` otherwise).}
 #'   \item{`R_avg`}{Euclidean (entrywise) weighted average of the input matrices.}
@@ -205,16 +206,22 @@ cpc <- function(matrices, order = NULL, var_names = NULL, weights = NULL,
     delta <- pmax(s_expected - s_bar, 0)
     diag(delta) <- 0
     
-    ## D_CPC ────────────────────────────────────────────────────────────────────
-    D_cpc <- 1
-    for (k in 2:p)
-        for (j in seq_len(k - 1L))
-            D_cpc <- D_cpc * s_bar[j, k]^2
-
+    ## D_CPC: global determinant diagnostic
+    D_cpc <- if (from_pcors) {
+                 NA_real_
+             } else {
+                 prod(s_bar[upper.tri(s_bar)]^2)
+             }
+    
     ## weighted Euclidean average and its determinant ───────────────────────────
     R_avg   <- Reduce("+", Map(function(w, R) w * R, weights, matrices))
     det_avg <- if (from_pcors) NA_real_ else det(R_avg)
 
+    ## Assign variable names in sequential conditioning order
+    if (!from_pcors) {
+        var_names <- var_names[order]
+    }
+    
     rownames(p_bar) <- colnames(p_bar) <- var_names
     rownames(s_bar) <- colnames(s_bar) <- var_names
     rownames(delta) <- colnames(delta) <- var_names

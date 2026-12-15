@@ -23,6 +23,9 @@ print.cpc <- function(x, digits = 3L, ...) {
   s_pr <- round(x$s_bar, digits)
   diag(p_pr) <- diag(s_pr) <- NA_real_
 
+  delta_pr <- round(x$delta, digits)
+  diag(delta_pr) <- NA_real_
+
   cat("Mean signed partial correlation (Re):\n")
   print(p_pr, na.print = "  .")
   cat("\n")
@@ -31,7 +34,13 @@ print.cpc <- function(x, digits = 3L, ...) {
   print(s_pr, na.print = "  .")
   cat("\n")
 
-  cat(sprintf("D_CPC           : %.4f\n", x$D_cpc))
+  cat("Local CPC discrepancy (Delta):\n")
+  print(delta_pr, na.print = "  .")
+  cat("\n")
+
+  if (!is.na(x$D_cpc)) {
+      cat(sprintf("D_CPC           : %.4f\n", x$D_cpc))
+  }
   if (!is.na(x$det_avg)) {
     cat(sprintf("det(avg)        : %.4f\n", x$det_avg))
     swelling <- if (x$D_cpc > .Machine$double.eps) x$det_avg / x$D_cpc else NA_real_
@@ -64,7 +73,10 @@ print.cpc <- function(x, digits = 3L, ...) {
 #'
 #' @return An object of class `"summary.cpc"`.
 #' @export
-summary.cpc <- function(object, threshold_re = 0.1, threshold_im = 0.95, ...) {
+summary.cpc <- function(object,
+                        threshold_re = 0.1,
+                        threshold_im = 0.95,
+                        threshold_delta =  0.05, ...) {
   x   <- object
   p   <- x$p
   nms <- x$var_names
@@ -77,12 +89,17 @@ summary.cpc <- function(object, threshold_re = 0.1, threshold_im = 0.95, ...) {
     for (j in seq_len(k - 1L)) {
       re <- x$p_bar[j, k]
       im <- x$s_bar[j, k]
+      delta <- x$delta[j, k]
+      
       rows[[idx]] <- data.frame(
-        Edge = paste0(nms[j], "--", nms[k]),
-        Re   = round(re, 4L),
-        Im   = round(im, 4L),
-        Flag = abs(re) < threshold_re & im < threshold_im,
-        stringsAsFactors = FALSE
+          Edge = paste0(nms[j], "--", nms[k]),
+          Re = re,
+          Im = im,
+          Delta = delta,
+          Flag = delta > threshold_delta,
+          NearZero = abs(re) < threshold_re &
+              im < threshold_im,
+          stringsAsFactors = FALSE
       )
       idx <- idx + 1L
     }
@@ -96,6 +113,7 @@ summary.cpc <- function(object, threshold_re = 0.1, threshold_im = 0.95, ...) {
          det_avg      = x$det_avg,
          threshold_re = threshold_re,
          threshold_im = threshold_im,
+         threshold_delta = threshold_delta,
          N            = x$N,
          p            = x$p),
     class = "summary.cpc"
@@ -117,27 +135,39 @@ print.summary.cpc <- function(x, ...) {
   cat("\n")
 
   flagged <- x$dat[x$dat$Flag, , drop = FALSE]
-  if (nrow(flagged) > 0L) {
-    cat(sprintf(
-      "Sign-cancellation edges (|Re| < %.2f and Im < %.2f):\n",
-      x$threshold_re, x$threshold_im
-    ))
-    print(flagged[, c("Edge", "Re", "Im")], row.names = FALSE)
-    cat("\n")
-  } else {
-    ratio <- if (!is.na(x$det_avg) && x$D_cpc > .Machine$double.eps)
-      x$det_avg / x$D_cpc else NA_real_
-    if (!is.na(ratio) && ratio > 1.05) {
-      cat(sprintf(
-        "No sign-cancellation edges detected. Swelling (ratio %.3f) reflects\n  magnitude heterogeneity across source matrices.\n\n",
-        ratio
-      ))
-    } else {
-      cat("No sign-cancellation edges detected.\n\n")
-    }
-  }
+  
+##  if (nrow(flagged) > 0L) {
+##     cat(sprintf(
+##       "Sign-cancellation edges (|Re| < %.2f and Im < %.2f):\n",
+##       x$threshold_re, x$threshold_im
+##     ))
+##     print(flagged[, c("Edge", "Re", "Im")], row.names = FALSE)
+##     cat("\n")
+##   } else {
+##     ratio <- if (!is.na(x$det_avg) && x$D_cpc > .Machine$double.eps)
+##       x$det_avg / x$D_cpc else NA_real_
+##     if (!is.na(ratio) && ratio > 1.05) {
+##       cat(sprintf(
+##           "No sign-cancellation edges detected. Swelling (ratio %.3f) reflects\n
+## magnitude heterogeneity across source matrices.\n\n",
+##         ratio
+##       ))
+##     } else {
+##       cat("No sign-cancellation edges detected.\n\n")
+##     }
+##   }
 
-  cat("All edges:\n")
+  if (nrow(flagged) > 0L) {
+      cat(sprintf(
+          "Local CPC discrepancies exceeding %.3f:\n",
+          x$threshold_delta
+      ))
+      print(flagged, digits = 4L, row.names = FALSE)
+  } else {
+      cat("No local CPC discrepancies exceed the threshold.\n")
+  }
+  
+  cat("\nAll edges:\n")
   print(x$dat, row.names = FALSE)
   invisible(x)
 }
@@ -169,57 +199,92 @@ print.summary.cpc <- function(x, ...) {
 #'
 #' @return A `ggplot` object.
 #' @export
-plot.cpc <- function(x, threshold_re = 0.1, threshold_im = 0.95,
+plot.cpc <- function(x,
+                     threshold_re = 0.10,
+                     threshold_im = 0.95,
+                     threshold_delta = 0.05,
                      label = FALSE, ...) {
+    
   p   <- x$p
   nms <- x$var_names
 
-  n_edges <- p * (p - 1L) / 2L
-  edge    <- character(n_edges)
-  abs_re  <- numeric(n_edges)
-  im      <- numeric(n_edges)
-  idx     <- 1L
+    n_edges <- p * (p - 1L) / 2L
+    edge    <- character(n_edges)
+    abs_re  <- numeric(n_edges)
+    im      <- numeric(n_edges)
+    delta   <- numeric(n_edges)
+    idx     <- 1L
 
   for (k in 2:p) {
     for (j in seq_len(k - 1L)) {
       edge[idx]   <- paste0(nms[j], "--", nms[k])
       abs_re[idx] <- abs(x$p_bar[j, k])
       im[idx]     <- x$s_bar[j, k]
+      delta[idx]  <- x$delta[j, k]
       idx <- idx + 1L
     }
   }
 
-  flag <- abs_re < threshold_re & im < threshold_im
+  ## Add curve representing half unit-circle and vertical distance from
+  ## unit circle to im contribution
+  curve <- data.frame(
+      abs_re = seq(0, 1, length.out = 1001)
+  )
+
+  curve$im <- sqrt(1 - curve$abs_re^2)
+  
+  curve$cutoff <- curve$im - threshold_delta
+  
+  cutoff_curve <- curve[curve$cutoff >= 0, ]
+
+
+
+  
+    ##  flag <- abs_re < threshold_re & im < threshold_im
+    flag <- delta > threshold_delta
+    
   dat  <- data.frame(edge = edge, abs_re = abs_re, im = im, flag = flag,
                      stringsAsFactors = FALSE)
-
+  
   swelling_str <- if (!is.na(x$det_avg) && x$D_cpc > .Machine$double.eps)
     sprintf("%.3f", x$det_avg / x$D_cpc) else "NA"
 
-  p_out <- ggplot2::ggplot(
-    dat, ggplot2::aes(x = .data$abs_re, y = .data$im, color = .data$flag)
-  ) +
-    ggplot2::geom_point(size = 2.5) +
-    ggplot2::scale_color_manual(
-      values = c("FALSE" = "steelblue", "TRUE" = "firebrick"),
-      labels = c("FALSE" = "no sign cancellation", "TRUE" = "sign cancellation (Re≈0, Im<1)"),
-      name   = NULL
-    ) +
-    ggplot2::geom_vline(xintercept = threshold_re, linetype = "dashed",
-                        color = "grey50") +
-    ggplot2::geom_hline(yintercept = threshold_im, linetype = "dashed",
-                        color = "grey50") +
-    ggplot2::labs(
-      x = expression("|" * bar(rho) * "| (absolute mean signed partial correlation)"),
-      y = expression(bar(s) * " (mean local-volume component)"),
-      title    = "Complex Partial-Correlation Diagnostic",
-      subtitle = sprintf(
-        "N = %d matrices,  p = %d variables,  swelling ratio = %s",
-        x$N, x$p, swelling_str)
-    ) +
-    ggplot2::ylim(0, 1) +
-    ggplot2::theme_minimal() +
-    ggplot2::theme(legend.position = "bottom")
+    p_out <- ggplot2::ggplot(
+                          dat, ggplot2::aes(x = .data$abs_re, y = .data$im, color = .data$flag)
+                      ) +
+        ggplot2::geom_point(size = 2.5) +
+        ggplot2::scale_color_manual(
+            values = c("FALSE" = "steelblue", "TRUE" = "firebrick"),
+            labels = c("FALSE" = "no sign cancellation", "TRUE" = "sign cancellation(Re≈0, Im<1)"),
+                     name   = NULL
+                 ) +
+   #     ggplot2::geom_vline(xintercept = threshold_re, linetype = "dashed",
+   #                         color = "grey50") +
+   #     ggplot2::geom_hline(yintercept = threshold_im, linetype = "dashed",
+                                        #                         color = "grey50") +
+       ggplot2::geom_line(
+                    data = curve,
+                    ggplot2::aes(x = abs_re, y = im),
+                    inherit.aes = FALSE
+                ) +
+       ggplot2::geom_line(
+                    data = cutoff_curve,
+                    ggplot2::aes(x = abs_re, y = cutoff),
+                    inherit.aes = FALSE,
+                    linetype = "dashed",
+                    colour = "grey50"
+                )+
+       ggplot2::labs(
+                   x = expression("|" * bar(rho) * "| (absolute mean signed partial correlation)"),
+                   y = expression(bar(s) * " (mean local-volume component)"),
+                   title    = "Complex Partial-Correlation Diagnostic",
+                   subtitle = sprintf(
+                       "N = %d matrices,  p = %d variables,  swelling ratio = %s",
+                       x$N, x$p, swelling_str)
+               ) +
+        ggplot2::ylim(0, 1) +
+        ggplot2::theme_minimal() +
+        ggplot2::theme(legend.position = "bottom")
 
   if (label) {
     if (requireNamespace("ggrepel", quietly = TRUE)) {

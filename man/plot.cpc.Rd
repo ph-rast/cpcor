@@ -4,7 +4,14 @@
 \alias{plot.cpc}
 \title{Plot a CPC diagnostic object}
 \usage{
-\method{plot}{cpc}(x, threshold_re = 0.1, threshold_im = 0.95, label = FALSE, ...)
+\method{plot}{cpc}(
+  x,
+  threshold_re = 0.1,
+  threshold_im = 0.95,
+  threshold_delta = 0.05,
+  label = FALSE,
+  ...
+)
 }
 \arguments{
 \item{x}{An object of class \code{"cpc"}.}
